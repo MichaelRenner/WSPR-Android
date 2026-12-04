@@ -23,17 +23,21 @@ import java.util.Locale
 import kotlin.math.pow
 
 class MainActivity : ComponentActivity() {
+    private lateinit var audio: AudioController
+    override fun onPause() { audio.stop(); super.onPause() }
+    override fun onDestroy() { audio.close(); super.onDestroy() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val store = StationStore(this)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store) } }
+        audio = AudioController(this)
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio) } }
     }
 }
 
-@Composable private fun Screen(store: StationStore) {
+@Composable private fun Screen(store: StationStore, audio: AudioController) {
     var s by remember { mutableStateOf(store.load()) }
-    fun update(next: Station) { s = next; store.save(next) }
+    fun update(next: Station) { if (next.frequency != s.frequency || next.output != s.output) audio.stop(); if (next.level != s.level) audio.setLevel(next.level); s = next; store.save(next) }
     var tab by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
@@ -42,7 +46,7 @@ class MainActivity : ComponentActivity() {
     Scaffold(bottomBar = { NavigationBar { listOf("TX", "RX", "Settings").forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-            Text("v0.0.1 · UI prototype", style = MaterialTheme.typography.labelMedium)
+            Text("v0.0.2 · Audio test", style = MaterialTheme.typography.labelMedium)
             Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text("Next TX: ${fmt.format(next)} · ${next.epochSecond - now.epochSecond}s")
             HorizontalDivider()
@@ -61,11 +65,11 @@ class MainActivity : ComponentActivity() {
                     Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.repeat, { update(s.copy(repeat = it)) }); Spacer(Modifier.width(10.dp)); Text("Repeat transmissions") }
                     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("Message preview"); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(it, color = MaterialTheme.colorScheme.error) } } }
                     if(s.type == MessageType.TYPE3) Text("Receiver must already know the callsign hash.")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = {}, enabled = false) { Text("START TX") }; OutlinedButton(onClick = {}, enabled = false) { Text("STOP") }; OutlinedButton(onClick = {}, enabled = false) { Text("Test tone") } }
-                    Text("Audio and encoder not implemented. No transmission possible.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = {}, enabled = false) { Text("START TX") }; OutlinedButton(onClick = { audio.stop() }, enabled = audio.active) { Text("STOP") }; OutlinedButton(onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text("Test tone") } }
+                    Text(audio.status); Text("Test tone only (30 s maximum). WSPR encoder not implemented.")
                 }
                 1 -> { Text("Receiver", style = MaterialTheme.typography.titleLarge); Text("Audio capture, waterfall and decoder are planned. No simulated reports.") }
-                2 -> { Text("Audio interfaces", style = MaterialTheme.typography.titleLarge); Text("Input/output selection is planned for v0.0.2. No audio is currently routed."); Text("Station settings are saved automatically on this device."); Text("No network access, CAT, PTT or WSPRnet upload.") }
+                2 -> { Text("Audio interfaces", style = MaterialTheme.typography.titleLarge); Text("Output (TX)"); DeviceChoice(s.output, audio.outputs, audio) { update(s.copy(output = it)) }; Text("Input (RX, saved only)"); DeviceChoice(s.input, audio.inputs, audio) { update(s.copy(input = it)) }; Text(audio.status); Text("Input capture will be implemented later."); Text("Station settings are saved automatically on this device."); Text("No network access, CAT, PTT or WSPRnet upload.") }
             }
         }
     }
@@ -73,4 +77,15 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Choice(selected: String, choices: List<String>, onChoose: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box { OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(selected + "  ▾") }; DropdownMenu(expanded = open, onDismissRequest = { open = false }) { choices.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { open = false; onChoose(option) }) } } }
+}
+
+@Composable private fun DeviceChoice(selected: String, devices: List<android.media.AudioDeviceInfo>, audio: AudioController, onChoose: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(audio.selectedLabel(selected, devices) + "  ▾") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Android default") }, onClick = { open = false; onChoose("") })
+            devices.forEach { device -> DropdownMenuItem(text = { Text(audio.label(device)) }, enabled = devices.count { audio.key(it) == audio.key(device) } == 1, onClick = { open = false; onChoose(audio.key(device)) }) }
+        }
+    }
 }

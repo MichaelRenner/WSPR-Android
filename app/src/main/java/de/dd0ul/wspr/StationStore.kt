@@ -2,6 +2,6 @@ package de.dd0ul.wspr
 import android.content.Context
 class StationStore(context: Context) {
     private val p = context.getSharedPreferences("station", Context.MODE_PRIVATE)
-    fun load() = Station(p.getString("call", "") ?: "", p.getString("grid", "") ?: "", p.getInt("power",30), runCatching { MessageType.valueOf(p.getString("type", "TYPE1")!!) }.getOrDefault(MessageType.TYPE1), p.getString("frequency", "1500") ?: "1500", p.getInt("level",50), p.getBoolean("repeat",false))
-    fun save(s: Station) { p.edit().putString("call",s.call).putString("grid",s.grid).putInt("power",s.power).putString("type",s.type.name).putString("frequency",s.frequency).putInt("level",s.level).putBoolean("repeat",s.repeat).apply() }
+    fun load() = Station(p.getString("call", "") ?: "", p.getString("grid", "") ?: "", p.getInt("power",30), runCatching { MessageType.valueOf(p.getString("type", "TYPE1")!!) }.getOrDefault(MessageType.TYPE1), p.getString("frequency", "1500") ?: "1500", p.getInt("level",50), p.getBoolean("repeat",false), p.getString("output", "") ?: "", p.getString("input", "") ?: "")
+    fun save(s: Station) { p.edit().putString("call",s.call).putString("grid",s.grid).putInt("power",s.power).putString("type",s.type.name).putString("frequency",s.frequency).putInt("level",s.level).putBoolean("repeat",s.repeat).putString("output",s.output).putString("input",s.input).apply() }
 }

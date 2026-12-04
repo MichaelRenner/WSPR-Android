@@ -4,7 +4,7 @@ import java.util.Locale
 
 enum class MessageType(val label: String) { TYPE1("Type 1 — Standard"), TYPE2("Type 2 — Compound"), TYPE3("Type 3 — Extended grid"), AUTO("Auto — Alternate") }
 
-data class Station(val call: String = "", val grid: String = "", val power: Int = 30, val type: MessageType = MessageType.TYPE1, val frequency: String = "1500", val level: Int = 50, val repeat: Boolean = false) {
+data class Station(val call: String = "", val grid: String = "", val power: Int = 30, val type: MessageType = MessageType.TYPE1, val frequency: String = "1500", val level: Int = 50, val repeat: Boolean = false, val output: String = "", val input: String = "") {
     companion object { val powers = (0..60).filter { it % 10 in listOf(0, 3, 7) } }
     private val standard = Regex("[A-Z0-9]?[A-Z][0-9][A-Z]{1,3}|[A-Z0-9]{2}[0-9][A-Z]{1,3}")
     private val compound = Regex("[A-Z0-9]{1,6}/[A-Z0-9]{1,6}")

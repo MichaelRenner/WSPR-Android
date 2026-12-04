@@ -1,14 +1,16 @@
 # WSPR for Android
 
-Version 0.0.1 — UI prototype. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.2 — Audio test. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Implemented
-- TX, RX and Settings tabs; RX and audio settings are explicit placeholders.
+- TX, RX and Settings tabs; RX capture is an explicit placeholder.
 - Message types 1, 2, 3 and Auto (alternating message preview).
 - Callsign, locator, power, audio frequency, level and repeat preference stored locally after every edit using SharedPreferences. No station data is prefilled; default power is 30 dBm.
 - Live UTC clock and next nominal WSPR start (even minute + 1 second); not a transmission scheduler.
 - Preliminary input checks and message previews. Callsign checks are not a complete protocol validator; some compound formats may require adjustment against WSJT-X.
-- No transmission, recording, network access, CAT, PTT or WSPRnet upload. Disabled TX controls are intentional.
+- Dynamic audio device selection with saved input/output preferences. RX input is not opened yet.
+- 48 kHz mono PCM sine test tone, 200–3000 Hz, maximum 30 seconds; actual route checked before unmuting and monitored during playback. Stop on disconnect, route change or activity pause. Android routing is best effort; transient fallback cannot be excluded. Start at low volume and keep transmitter inhibited during tests.
+- No WSPR transmission, recording, network access, CAT, PTT or WSPRnet upload. START TX is intentionally disabled.
 
 ## Build
 Use JDK 17, Android SDK 35 and Gradle 8.9. Open this directory in Android Studio or run `gradle testDebugUnitTest assembleDebug`. A Gradle wrapper is not bundled. You can generate one with `gradle wrapper --gradle-version 8.9`.
@@ -16,7 +18,7 @@ Use JDK 17, Android SDK 35 and Gradle 8.9. Open this directory in Android Studio
 Alternatively upload the contents (including hidden `.github` directory) to a GitHub repository. The included Actions workflow builds and tests the project on push, then publishes a debug APK as a workflow artifact. Download and unzip it via Actions. Debug builds may use different signing keys on different runners; uninstalling an old build to install a new one deletes local settings. For persistent upgrades use a stable signing key in a later workflow.
 
 ## Roadmap
-0.0.2: enumerate audio devices, select output/input, test tone, verify actual routing and stop on device loss.
+0.0.2: audio device selection and test tone (implemented; device testing pending).
 0.0.3: implement and test all three WSPR encoders against WSJT-X reference vectors.
 0.0.4: timed audio output with phase continuity and slot scheduling.
 0.0.5: repeated TX and alternating messages.
