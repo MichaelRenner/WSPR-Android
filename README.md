@@ -1,6 +1,6 @@
 # WSPR for Android
 
-Version 0.0.2 — Audio test. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.3 — WSPR encoder. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Implemented
 - TX, RX and Settings tabs; RX capture is an explicit placeholder.
@@ -10,7 +10,8 @@ Version 0.0.2 — Audio test. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only
 - Preliminary input checks and message previews. Callsign checks are not a complete protocol validator; some compound formats may require adjustment against WSJT-X.
 - Dynamic audio device selection with saved input/output preferences. RX input is not opened yet.
 - 48 kHz mono PCM sine test tone, 200–3000 Hz, maximum 30 seconds; actual route checked before unmuting and monitored during playback. Stop on disconnect, route change or activity pause. Android routing is best effort; transient fallback cannot be excluded. Start at low volume and keep transmitter inhibited during tests.
-- No WSPR transmission, recording, network access, CAT, PTT or WSPRnet upload. START TX is intentionally disabled.
+- WSPR encoder for all three types, including 162-symbol preview and alternate message preview. No WSPR audio playback yet; START TX remains disabled. No recording, network access, CAT, PTT or WSPRnet upload.
+- Launcher icon with a lattice radio tower, spectrum and WSPR lettering.
 
 ## Build
 Use JDK 17, Android SDK 35 and Gradle 8.9. Open this directory in Android Studio or run `gradle testDebugUnitTest assembleDebug`. A Gradle wrapper is not bundled. You can generate one with `gradle wrapper --gradle-version 8.9`.
@@ -19,7 +20,7 @@ Alternatively upload the contents (including hidden `.github` directory) to a Gi
 
 ## Roadmap
 0.0.2: audio device selection and test tone (implemented; device testing pending).
-0.0.3: implement and test all three WSPR encoders against WSJT-X reference vectors.
+0.0.3: WSPR symbol encoder implemented; local Kotlin smoke and independent Python channel-code checks passed. Full reference-vector and on-device validation pending.
 0.0.4: timed audio output with phase continuity and slot scheduling.
 0.0.5: repeated TX and alternating messages.
 0.0.6: capture and waterfall.
@@ -30,3 +31,5 @@ Protocol reference: https://wsjtx.github.io/wsjtx/guide-full.html (WSPR Protocol
 
 ## Verification
 The standalone Kotlin station model was smoke-tested locally. Android compilation and installation have not been verified here; Android SDK and Gradle are unavailable in the authoring environment. CI must pass before treating the APK as ready.
+
+Encoder references: https://github.com/pavel-demin/wsprd/blob/master/wsprsim_utils.c and https://github.com/pavel-demin/wsprd/blob/master/nhash.c (Bob Jenkins lookup3, public domain; WSPR adaptation by Joe Taylor and Steven Franke). Numerical suffix packing follows the decoder field interpretation. The regression vectors are locally generated, not independent WSJT-X vectors.

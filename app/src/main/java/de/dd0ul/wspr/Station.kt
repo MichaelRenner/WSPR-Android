@@ -14,10 +14,11 @@ data class Station(val call: String = "", val grid: String = "", val power: Int 
         val c = call.uppercase(Locale.ROOT)
         val g = grid.uppercase(Locale.ROOT)
         val isStandard = standard.matches(c)
-        val isCompound = compound.matches(c) && c.split('/').let { (a,b) -> (standard.matches(a) && b.length == 1) || (standard.matches(b) && a.length <= 3) }
+        val isCompound = compound.matches(c) && c.split('/').let { (a,b) -> (standard.matches(a) && (b.length == 1 || (b.length == 2 && b.all(Char::isDigit) && b.toInt() >= 10))) || (standard.matches(b) && a.length <= 3) }
         if (!(when(type) { MessageType.TYPE1 -> isStandard; MessageType.TYPE2 -> isCompound; else -> isStandard || isCompound })) add("Check callsign (preliminary format check)")
         if (type == MessageType.TYPE1 && !grid4.matches(g.take(4))) add("Enter a four-character grid")
         if (type in listOf(MessageType.TYPE3, MessageType.AUTO) && !grid6.matches(g)) add("Enter a six-character grid")
+        if (c.length > 12) add("Callsign must be at most 12 characters")
         if (power !in powers) add("Invalid WSPR power")
         if ((frequency.toIntOrNull() ?: 0) !in 200..3000) add("Audio frequency must be 200–3000 Hz")
     }

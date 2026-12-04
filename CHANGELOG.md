@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.3
+- WSPR 50-bit payload packing, convolutional coding, interleaving and symbol preview for types 1–3.
+- Support numerical suffixes /10–/99.
+- Launcher icon with lattice tower.
+- Local regression tests; full WSJT-X compatibility verification pending.
+- No timed WSPR playback yet.
+
 ## 0.0.2
 - Live audio input/output enumeration and saved preferences.
 - Sine test tone with route monitoring, stop control and 30-second limit.

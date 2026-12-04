@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     Scaffold(bottomBar = { NavigationBar { listOf("TX", "RX", "Settings").forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-            Text("v0.0.2 · Audio test", style = MaterialTheme.typography.labelMedium)
+            Text("v0.0.3 · WSPR encoder", style = MaterialTheme.typography.labelMedium)
             Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text("Next TX: ${fmt.format(next)} · ${next.epochSecond - now.epochSecond}s")
             HorizontalDivider()
@@ -64,9 +64,17 @@ class MainActivity : ComponentActivity() {
                     Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
                     Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.repeat, { update(s.copy(repeat = it)) }); Spacer(Modifier.width(10.dp)); Text("Repeat transmissions") }
                     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("Message preview"); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(it, color = MaterialTheme.colorScheme.error) } } }
+                    val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
+                    if (encoded.isNotEmpty()) {
+                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                            Text("Encoded symbols (162 per message)")
+                            encoded.forEach { result -> result.fold(onSuccess = { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }, onFailure = { Text("Encoding failed: ${it.message}", color = MaterialTheme.colorScheme.error) }) }
+                            Text("4-FSK · 1.46484375 Hz spacing · 110.592 s")
+                        } }
+                    }
                     if(s.type == MessageType.TYPE3) Text("Receiver must already know the callsign hash.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = {}, enabled = false) { Text("START TX") }; OutlinedButton(onClick = { audio.stop() }, enabled = audio.active) { Text("STOP") }; OutlinedButton(onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text("Test tone") } }
-                    Text(audio.status); Text("Test tone only (30 s maximum). WSPR encoder not implemented.")
+                    Text(audio.status); Text("Test tone only (30 s maximum). WSPR symbols generated above; timed playback planned for 0.0.4.")
                 }
                 1 -> { Text("Receiver", style = MaterialTheme.typography.titleLarge); Text("Audio capture, waterfall and decoder are planned. No simulated reports.") }
                 2 -> { Text("Audio interfaces", style = MaterialTheme.typography.titleLarge); Text("Output (TX)"); DeviceChoice(s.output, audio.outputs, audio) { update(s.copy(output = it)) }; Text("Input (RX, saved only)"); DeviceChoice(s.input, audio.inputs, audio) { update(s.copy(input = it)) }; Text(audio.status); Text("Input capture will be implemented later."); Text("Station settings are saved automatically on this device."); Text("No network access, CAT, PTT or WSPRnet upload.") }
