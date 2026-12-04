@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.6
+- Live audio capture, input routing checks, RMS meter and FFT waterfall.
+- On-demand microphone permission; TX and RX mutually exclusive.
+- Decoder remains planned for 0.0.7.
+
 ## 0.0.5.2
 - On-demand fused location with recent cache, network/GNSS fallback, accuracy and age display.
 - Adaptive launcher icon with full-bleed artwork; original lattice tower retained.
