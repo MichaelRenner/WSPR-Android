@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.4
+- Single-shot WSPR PCM playback and UTC slot scheduling; STOP and progress.
+- On-demand GPS locator calculation and local persistence.
+- Repeat and Auto alternation deferred to 0.0.5; Android timing and audio routing require device tests.
+
 ## 0.0.3
 - WSPR 50-bit payload packing, convolutional coding, interleaving and symbol preview for types 1–3.
 - Support numerical suffixes /10–/99.

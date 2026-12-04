@@ -24,6 +24,59 @@ class AudioController(context: Context) {
     private var confirmed: Int? = null
     private var started = 0L
     private var level = 0f
+    var progress by mutableStateOf(0f); private set
+    private var wspr = false
+    private var armed = false
+    @Volatile private var generation = 0L
+    private var scheduled: Runnable? = null
+    private var target = 0L
+    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    fun arm(station: Station) {
+        stop()
+        val token = generation
+        val message = station.messages().firstOrNull() ?: return
+        val symbols = try { WsprEncoder.encode(message) } catch (e: Exception) { status = "Encoding failed: ${e.message}"; return }
+        val frequency = station.frequency.toIntOrNull() ?: return
+        level = station.level.coerceIn(0,100) / 100f
+        active = true; armed = true; wspr = true; status = "Preparing WSPR audio"
+        executor.execute {
+            val result = runCatching { WsprAudio.pcm(symbols, frequency) { generation != token || Thread.currentThread().isInterrupted } }
+            handler.post {
+                if (generation == token && armed) result.fold(onSuccess = { prepareWspr(it, station, message) }, onFailure = { stop("PCM error: ${it.message}") })
+            }
+        }
+    }
+    private fun prepareWspr(samples: ShortArray, station: Station, message: String) {
+        try {
+            refresh()
+            val device = if (station.output.isEmpty()) null else outputs.singleOrNull { key(it) == station.output }
+            check(station.output.isEmpty() || device != null) { "Selected output unavailable / ambiguous" }
+            val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(AudioFormat.Builder().setSampleRate(WsprAudio.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes((samples.size + WsprAudio.RATE) * 2).build()
+            track = t
+            val buffer = ShortArray(samples.size + WsprAudio.RATE)
+            samples.copyInto(buffer, WsprAudio.RATE)
+            check(t.write(buffer, 0, buffer.size) == buffer.size) { "Audio buffer write failed" }
+            check(t.setVolume(0f) == AudioTrack.SUCCESS)
+            if (device != null) check(t.setPreferredDevice(device)) { "Android rejected selected output" }
+            expected = device?.id; confirmed = null
+            t.addOnRoutingChangedListener(listener, handler)
+            target = WsprAudio.nextSlot(System.currentTimeMillis() + 1500)
+            status = "Waiting for UTC slot: $message"
+            val run = object : Runnable {
+                override fun run() {
+                    if (!armed || track !== t) return
+                    val remaining = target - 1000 - System.currentTimeMillis()
+                    if (remaining > 0) { handler.postDelayed(this, minOf(remaining, 100)); return }
+                    if (remaining < -250) { stop("Missed UTC slot; arm again"); return }
+                    try { armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
+                    catch (e: Exception) { stop("Playback error: ${e.message}") }
+                }
+            }
+            scheduled = run; handler.post(run)
+        } catch (e: Exception) { stop("Audio preparation failed: ${e.message}") }
+    }
     private val listener = AudioRouting.OnRoutingChangedListener { checkRoute() }
     private val poll = object : Runnable {
         override fun run() { checkRoute(); if (track != null) handler.postDelayed(this, 100) }
@@ -83,21 +136,28 @@ class AudioController(context: Context) {
     }
     private fun checkRoute() {
         val t = track ?: return
+        if (armed) return
         try {
             val d = t.routedDevice
             if (d == null) {
-                if (confirmed != null || SystemClock.elapsedRealtime() - started > 2000) stop("Audio route unavailable; tone stopped")
+                if (confirmed != null || SystemClock.elapsedRealtime() - started > (if (wspr) 750L else 2000L)) stop("Audio route unavailable; tone stopped")
                 return
             }
             if ((expected != null && d.id != expected) || (confirmed != null && d.id != confirmed)) {
                 stop("Audio route changed; tone stopped"); return
             }
             if (confirmed == null) {
+                if (wspr && (t.playbackHeadPosition >= WsprAudio.RATE || SystemClock.elapsedRealtime() - started > 750)) { stop("Audio route confirmed too late; arm again"); return }
                 confirmed = d.id
                 check(t.setVolume(level) == AudioTrack.SUCCESS) { "Cannot set audio level" }
-                status = "Test tone → ${label(d)}"
+                status = "${if (wspr) "WSPR TX" else "Test tone"} → ${label(d)}"
             }
-            if (SystemClock.elapsedRealtime() - started >= 30000) stop("Test tone finished (30 s)")
+            if (wspr) {
+                val frames = t.playbackHeadPosition
+                progress = ((frames - WsprAudio.RATE).toFloat() / WsprAudio.TOTAL).coerceIn(0f, 1f)
+                if (frames >= WsprAudio.TOTAL + WsprAudio.RATE) stop("WSPR transmission complete")
+                else if (SystemClock.elapsedRealtime() - started > 114000) stop("WSPR playback timeout")
+            } else if (SystemClock.elapsedRealtime() - started >= 30000) stop("Test tone finished (30 s)")
         } catch (e: Exception) { stop("Audio error: ${e.message}") }
     }
     fun setLevel(percent: Int) {
@@ -106,6 +166,8 @@ class AudioController(context: Context) {
     }
     fun stop(message: String = "Idle") {
         handler.removeCallbacks(poll)
+        scheduled?.let { handler.removeCallbacks(it) }; scheduled = null
+        generation++; armed = false; wspr = false; progress = 0f
         val t = track; track = null; active = false; expected = null; confirmed = null
         if (t != null) {
             runCatching { t.setVolume(0f) }; runCatching { t.removeOnRoutingChangedListener(listener) }
@@ -113,5 +175,5 @@ class AudioController(context: Context) {
         }
         status = message
     }
-    fun close() { stop(); manager.unregisterAudioDeviceCallback(callback) }
+    fun close() { stop(); executor.shutdownNow(); manager.unregisterAudioDeviceCallback(callback) }
 }

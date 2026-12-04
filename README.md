@@ -1,16 +1,17 @@
 # WSPR for Android
 
-Version 0.0.3 — WSPR encoder. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.4 — Timed WSPR TX and GPS locator. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Implemented
 - TX, RX and Settings tabs; RX capture is an explicit placeholder.
 - Message types 1, 2, 3 and Auto (alternating message preview).
 - Callsign, locator, power, audio frequency, level and repeat preference stored locally after every edit using SharedPreferences. No station data is prefilled; default power is 30 dBm.
-- Live UTC clock and next nominal WSPR start (even minute + 1 second); not a transmission scheduler.
+- Live UTC clock and next nominal WSPR start (even minute + 1 second); single-shot transmission scheduler.
 - Preliminary input checks and message previews. Callsign checks are not a complete protocol validator; some compound formats may require adjustment against WSJT-X.
 - Dynamic audio device selection with saved input/output preferences. RX input is not opened yet.
 - 48 kHz mono PCM sine test tone, 200–3000 Hz, maximum 30 seconds; actual route checked before unmuting and monitored during playback. Stop on disconnect, route change or activity pause. Android routing is best effort; transient fallback cannot be excluded. Start at low volume and keep transmitter inhibited during tests.
-- WSPR encoder for all three types, including 162-symbol preview and alternate message preview. No WSPR audio playback yet; START TX remains disabled. No recording, network access, CAT, PTT or WSPRnet upload.
+- WSPR encoder for all three types, including 162-symbol preview and alternate message preview. Single-shot phase-continuous 48 kHz WSPR audio playback, scheduled at even UTC minute + 1 second using Android system time. A one-second silent pre-roll allows route confirmation before the signal; playback aborts if the route is confirmed too late. Device audio latency and system-clock errors can still shift the onset; verify with a reference receiver. Auto currently sends the first message only; repeat is disabled until 0.0.5. No recording, network access, CAT, PTT or WSPRnet upload.
+- On-demand GPS fix (60 s timeout), precise location permission, six-character Maidenhead calculation with four-character display for type 1, saved locally. No network location lookup.
 - Launcher icon with a lattice radio tower, spectrum and WSPR lettering.
 
 ## Build
@@ -21,7 +22,7 @@ Alternatively upload the contents (including hidden `.github` directory) to a Gi
 ## Roadmap
 0.0.2: audio device selection and test tone (implemented; device testing pending).
 0.0.3: WSPR symbol encoder implemented; local Kotlin smoke and independent Python channel-code checks passed. Full reference-vector and on-device validation pending.
-0.0.4: timed audio output with phase continuity and slot scheduling.
+0.0.4: timed audio output with phase continuity, slot scheduling and GPS locator (implemented; device validation pending).
 0.0.5: repeated TX and alternating messages.
 0.0.6: capture and waterfall.
 0.0.7: decoder and persistent callsign hash table.
