@@ -54,30 +54,43 @@ class MainActivity : ComponentActivity() {
     val context = LocalContext.current
     var gpsStatus by remember { mutableStateOf("") }
     fun getLocator() {
-        gpsStatus = "Waiting for GPS fix…"
+        gpsStatus = "Acquiring location…"
         locator.request { result -> result.fold(onSuccess = { location ->
             val grid = Maidenhead.locator(location.latitude, location.longitude)
             update(s.copy(grid = grid))
-            gpsStatus = String.format(Locale.US, "%s · %.5f, %.5f · accuracy %.0f m", grid, location.latitude, location.longitude, location.accuracy)
-        }, onFailure = { gpsStatus = it.message ?: "GPS failed" }) }
+            gpsStatus = String.format(Locale.US, "%s · %.5f, %.5f · accuracy %.0f m · age %d s", grid, location.latitude, location.longitude, location.accuracy, LocatorController.ageSeconds(location))
+        }, onFailure = { gpsStatus = it.message ?: "Location failed" }) }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) getLocator() else gpsStatus = "Precise location permission required; manual entry remains available"
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) getLocator() else gpsStatus = "Location permission required; manual entry remains available"
     }
     var tab by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
     val next = Instant.ofEpochMilli(audio.nextTxSlot ?: WsprAudio.nextSlot(now.toEpochMilli()))
-    Scaffold(bottomBar = { NavigationBar { listOf("TX", "RX", "Settings").forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } }) { padding ->
+                    val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
+    Scaffold(bottomBar = { Column {
+        if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text("START TX") }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text("STOP") } }; OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text("Test tone") }
+                    Text(audio.status)
+                    Text("Completed: ${audio.completed} · Skipped: ${audio.skipped}")
+                    if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
+        } } }
+        NavigationBar { listOf("TX", "RX", "Settings").forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } } }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-            Text("v0.0.5 · Timed WSPR TX", style = MaterialTheme.typography.labelMedium)
+            Text("v0.0.5.2 · Timed WSPR TX", style = MaterialTheme.typography.labelMedium)
             Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text("Next TX: ${fmt.format(next)} · ${next.epochSecond - now.epochSecond}s")
             HorizontalDivider()
             when(tab) {
                 0 -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.repeat, { update(s.copy(repeat = it)) }, enabled = !audio.active); Spacer(Modifier.width(10.dp)); Text("Repeat transmissions") }
+                    run {
+                        Text("TX probability: ${s.txProbability}% per UTC slot")
+                        Slider(s.txProbability.toFloat(), { update(s.copy(txProbability = it.toInt().coerceIn(1,100))) }, valueRange = 1f..100f, enabled = s.repeat && !audio.active)
+                    }
                     Text("Message type")
                     Choice(s.type.label, MessageType.entries.map { it.label }) { label -> update(s.copy(type = MessageType.entries.first { it.label == label })) }
                     OutlinedTextField(s.call, { update(s.copy(call = it.uppercase(Locale.ROOT).take(16))) }, label = { Text("Callsign") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -93,9 +106,9 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth(),
                             trailingIcon = {
                                 IconButton(onClick = {
-                                    if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
+                                    if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
                                     else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                }, enabled = !audio.active, modifier = Modifier.semantics { contentDescription = "Get locator from GPS" }) {
+                                }, enabled = !audio.active, modifier = Modifier.semantics { contentDescription = "Get locator from location services" }) {
                                     val tint = if (audio.active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary
                                     Canvas(Modifier.size(24.dp)) {
                                         val r = size.minDimension / 2f
@@ -117,13 +130,7 @@ class MainActivity : ComponentActivity() {
                     OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text("Lowest audio tone (Hz)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Audio level: ${s.level}%")
                     Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.repeat, { update(s.copy(repeat = it)) }, enabled = !audio.active); Spacer(Modifier.width(10.dp)); Text("Repeat transmissions") }
-                    if (s.repeat) {
-                        Text("TX probability: ${s.txProbability}% per UTC slot")
-                        Slider(s.txProbability.toFloat(), { update(s.copy(txProbability = it.toInt().coerceIn(1,100))) }, valueRange = 1f..100f, enabled = !audio.active)
-                    }
                     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("Message preview"); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(it, color = MaterialTheme.colorScheme.error) } } }
-                    val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
                     if (encoded.isNotEmpty()) {
                         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
                             Text("Encoded symbols (162 per message)")
@@ -132,10 +139,6 @@ class MainActivity : ComponentActivity() {
                         } }
                     }
                     if(s.type == MessageType.TYPE3) Text("Receiver must already know the callsign hash.")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { audio.arm(s) }, enabled = !audio.active && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text("START TX") }; OutlinedButton(onClick = { audio.stop() }, enabled = audio.active) { Text("STOP") }; OutlinedButton(onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text("Test tone") } }
-                    Text(audio.status)
-                    Text("Completed: ${audio.completed} · Skipped: ${audio.skipped}")
-                    if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
                     Text("TX at even UTC minute + 1 s. Auto alternates after completed transmissions in repeat mode. Single TX sends the first message. Keep app in foreground. No CAT/PTT.")
                 }
                 1 -> { Text("Receiver", style = MaterialTheme.typography.titleLarge); Text("Audio capture, waterfall and decoder are planned. No simulated reports.") }

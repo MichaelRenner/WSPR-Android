@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.5.2
+- On-demand fused location with recent cache, network/GNSS fallback, accuracy and age display.
+- Adaptive launcher icon with full-bleed artwork; original lattice tower retained.
+- Approximate location permission supported; fixes must be within 1000 m reported accuracy and 120 s age.
+
+## 0.0.5.1
+- Fixed TX controls above bottom navigation; probability slider visible even in single-shot mode (disabled until repeat is enabled).
+
 ## 0.0.4.1
 - GPS crosshair inside the locator field.
 - Conventional mixed-case locators in manual input, stored settings, GPS and message preview; encoder accepts either case.

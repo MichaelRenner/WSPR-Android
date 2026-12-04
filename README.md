@@ -1,6 +1,6 @@
 # WSPR for Android
 
-Version 0.0.4.1 — Timed WSPR TX and GPS locator. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.5.2 — Timed WSPR TX and fused location. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Implemented
 - TX, RX and Settings tabs; RX capture is an explicit placeholder.
@@ -10,9 +10,9 @@ Version 0.0.4.1 — Timed WSPR TX and GPS locator. Android 10+, Kotlin, Jetpack 
 - Preliminary input checks and message previews. Callsign checks are not a complete protocol validator; some compound formats may require adjustment against WSJT-X.
 - Dynamic audio device selection with saved input/output preferences. RX input is not opened yet.
 - 48 kHz mono PCM sine test tone, 200–3000 Hz, maximum 30 seconds; actual route checked before unmuting and monitored during playback. Stop on disconnect, route change or activity pause. Android routing is best effort; transient fallback cannot be excluded. Start at low volume and keep transmitter inhibited during tests.
-- WSPR encoder for all three types, including 162-symbol preview and alternate message preview. Single-shot phase-continuous 48 kHz WSPR audio playback, scheduled at even UTC minute + 1 second using Android system time. A one-second silent pre-roll allows route confirmation before the signal; playback aborts if the route is confirmed too late. Device audio latency and system-clock errors can still shift the onset; verify with a reference receiver. Auto currently sends the first message only; repeat is disabled until 0.0.5. No recording, network access, CAT, PTT or WSPRnet upload.
-- Locator field crosshair triggers on-demand GPS fix (60 s timeout); conventional mixed-case formatting (JN58td), precise location permission, six-character Maidenhead calculation with four-character display for type 1, saved locally. No network location lookup.
-- Launcher icon with a lattice radio tower, spectrum and WSPR lettering.
+- WSPR encoder for all three types, including 162-symbol preview and alternate message preview. Single-shot phase-continuous 48 kHz WSPR audio playback, scheduled at even UTC minute + 1 second using Android system time. A one-second silent pre-roll allows route confirmation before the signal; playback aborts if the route is confirmed too late. Device audio latency and system-clock errors can still shift the onset; verify with a reference receiver. Repeat and Auto alternation are supported. No recording, CAT, PTT or WSPRnet upload.
+- Locator field crosshair uses recent cached fixes, Google fused location (balanced accuracy), then Android network and GNSS providers. Total timeout 60 s; fixes must have reported accuracy at most 1000 m and age at most 120 s. Approximate or precise permission is accepted, but approximate fixes may not meet the accuracy threshold. Accuracy and age are displayed. Google location services may use network access and process location data; locator calculation and persistence remain local. Manual entry remains available.
+- Adaptive launcher icon with full-bleed lattice radio tower artwork, spectrum and WSPR lettering.
 
 ## Build
 Use JDK 17, Android SDK 35 and Gradle 8.9. Open this directory in Android Studio or run `gradle testDebugUnitTest assembleDebug`. A Gradle wrapper is not bundled. You can generate one with `gradle wrapper --gradle-version 8.9`.
