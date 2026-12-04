@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.4.1
+- GPS crosshair inside the locator field.
+- Conventional mixed-case locators in manual input, stored settings, GPS and message preview; encoder accepts either case.
+
 ## 0.0.4
 - Single-shot WSPR PCM playback and UTC slot scheduling; STOP and progress.
 - On-demand GPS locator calculation and local persistence.
@@ -22,3 +26,6 @@
 - All three message type previews and automatic alternating preview.
 - UTC display, preliminary validation and GitHub Actions build workflow.
 - Audio and codec intentionally not implemented.
+
+## Version 0.0.5
+Repeat TX with persisted 1–100% probability per eligible UTC slot (default 20%). Auto alternates after completed transmissions; skipped slots do not advance the message. Single TX sends the first message. STOP, route failure, or leaving the foreground ends the session. No CAT/PTT. Android build and hardware tests pending.

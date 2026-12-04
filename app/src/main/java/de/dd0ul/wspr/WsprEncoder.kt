@@ -45,9 +45,9 @@ object WsprEncoder {
     fun payload(message: String): Pair<Int,Int> {
         val fields = message.split(' '); val call = fields.first(); val p = fields.last().toInt(); require(p in Station.powers)
         return when {
-            call.startsWith('<') -> { require(fields.size == 3 && call.endsWith('>')); val g = fields[1]; require(Regex("[A-R]{2}[0-9]{2}[A-X]{2}").matches(g)); packCall(g.drop(1)+g[0]) to (128*hash(call.substring(1,call.length-1))+63-p) }
+            call.startsWith('<') -> { require(fields.size == 3 && call.endsWith('>')); val g = fields[1].uppercase(java.util.Locale.ROOT); require(Regex("[A-R]{2}[0-9]{2}[A-X]{2}").matches(g)); packCall(g.drop(1)+g[0]) to (128*hash(call.substring(1,call.length-1))+63-p) }
             '/' in call -> { require(fields.size == 2); val (n,g,a) = compound(call); n to (128*g+p+65+a) }
-            else -> { require(fields.size == 3); val g = fields[1]; require(Regex("[A-R]{2}[0-9]{2}").matches(g)); val m = (179-10*(g[0]-'A')-(g[2]-'0'))*180+10*(g[1]-'A')+(g[3]-'0'); packCall(call) to (128*m+p+64) }
+            else -> { require(fields.size == 3); val g = fields[1].uppercase(java.util.Locale.ROOT); require(Regex("[A-R]{2}[0-9]{2}").matches(g)); val m = (179-10*(g[0]-'A')-(g[2]-'0'))*180+10*(g[1]-'A')+(g[3]-'0'); packCall(call) to (128*m+p+64) }
         }.also { require(it.first in 0 until (1 shl 28) && it.second in 0 until (1 shl 22)) }
     }
     fun encode(message: String): IntArray {

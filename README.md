@@ -1,6 +1,6 @@
 # WSPR for Android
 
-Version 0.0.4 — Timed WSPR TX and GPS locator. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.4.1 — Timed WSPR TX and GPS locator. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Implemented
 - TX, RX and Settings tabs; RX capture is an explicit placeholder.
@@ -11,7 +11,7 @@ Version 0.0.4 — Timed WSPR TX and GPS locator. Android 10+, Kotlin, Jetpack Co
 - Dynamic audio device selection with saved input/output preferences. RX input is not opened yet.
 - 48 kHz mono PCM sine test tone, 200–3000 Hz, maximum 30 seconds; actual route checked before unmuting and monitored during playback. Stop on disconnect, route change or activity pause. Android routing is best effort; transient fallback cannot be excluded. Start at low volume and keep transmitter inhibited during tests.
 - WSPR encoder for all three types, including 162-symbol preview and alternate message preview. Single-shot phase-continuous 48 kHz WSPR audio playback, scheduled at even UTC minute + 1 second using Android system time. A one-second silent pre-roll allows route confirmation before the signal; playback aborts if the route is confirmed too late. Device audio latency and system-clock errors can still shift the onset; verify with a reference receiver. Auto currently sends the first message only; repeat is disabled until 0.0.5. No recording, network access, CAT, PTT or WSPRnet upload.
-- On-demand GPS fix (60 s timeout), precise location permission, six-character Maidenhead calculation with four-character display for type 1, saved locally. No network location lookup.
+- Locator field crosshair triggers on-demand GPS fix (60 s timeout); conventional mixed-case formatting (JN58td), precise location permission, six-character Maidenhead calculation with four-character display for type 1, saved locally. No network location lookup.
 - Launcher icon with a lattice radio tower, spectrum and WSPR lettering.
 
 ## Build
@@ -34,3 +34,6 @@ Protocol reference: https://wsjtx.github.io/wsjtx/guide-full.html (WSPR Protocol
 The standalone Kotlin station model was smoke-tested locally. Android compilation and installation have not been verified here; Android SDK and Gradle are unavailable in the authoring environment. CI must pass before treating the APK as ready.
 
 Encoder references: https://github.com/pavel-demin/wsprd/blob/master/wsprsim_utils.c and https://github.com/pavel-demin/wsprd/blob/master/nhash.c (Bob Jenkins lookup3, public domain; WSPR adaptation by Joe Taylor and Steven Franke). Numerical suffix packing follows the decoder field interpretation. The regression vectors are locally generated, not independent WSJT-X vectors.
+
+## Version 0.0.5
+Repeat TX with persisted 1–100% probability per eligible UTC slot (default 20%). Auto alternates after completed transmissions; skipped slots do not advance the message. Single TX sends the first message. STOP, route failure, or leaving the foreground ends the session. No CAT/PTT. Android build and hardware tests pending.

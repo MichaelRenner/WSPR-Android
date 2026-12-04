@@ -3,9 +3,9 @@ import org.junit.Assert.*
 import org.junit.Test
 class WsprAudioTest {
     @Test fun locators() {
-        assertEquals("JJ00AA", Maidenhead.locator(0.0, 0.0))
-        assertEquals("AA00AA", Maidenhead.locator(-90.0, -180.0))
-        assertEquals("RR99XX", Maidenhead.locator(90.0, 180.0))
+        assertEquals("JJ00aa", Maidenhead.locator(0.0, 0.0))
+        assertEquals("AA00aa", Maidenhead.locator(-90.0, -180.0))
+        assertEquals("RR99xx", Maidenhead.locator(90.0, 180.0))
         assertEquals("JN58", Maidenhead.locator(48.137, 11.575).take(4))
     }
     @Test fun slot() {

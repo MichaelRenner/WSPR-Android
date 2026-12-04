@@ -2,9 +2,13 @@ package de.dd0ul.wspr
 
 import java.util.Locale
 
+fun formatGrid(value: String): String = value.mapIndexed { i, c ->
+    when (i) { 0, 1 -> c.uppercaseChar(); 4, 5 -> c.lowercaseChar(); else -> c }
+}.joinToString("")
+
 enum class MessageType(val label: String) { TYPE1("Type 1 — Standard"), TYPE2("Type 2 — Compound"), TYPE3("Type 3 — Extended grid"), AUTO("Auto — Alternate") }
 
-data class Station(val call: String = "", val grid: String = "", val power: Int = 30, val type: MessageType = MessageType.TYPE1, val frequency: String = "1500", val level: Int = 50, val repeat: Boolean = false, val output: String = "", val input: String = "") {
+data class Station(val call: String = "", val grid: String = "", val power: Int = 30, val type: MessageType = MessageType.TYPE1, val frequency: String = "1500", val level: Int = 50, val repeat: Boolean = false, val output: String = "", val input: String = "", val txProbability: Int = 20) {
     companion object { val powers = (0..60).filter { it % 10 in listOf(0, 3, 7) } }
     private val standard = Regex("[A-Z0-9]?[A-Z][0-9][A-Z]{1,3}|[A-Z0-9]{2}[0-9][A-Z]{1,3}")
     private val compound = Regex("[A-Z0-9]{1,6}/[A-Z0-9]{1,6}")
@@ -24,7 +28,7 @@ data class Station(val call: String = "", val grid: String = "", val power: Int 
     }
     fun messages(): List<String> {
         if (errors().isNotEmpty()) return emptyList()
-        val c = call.uppercase(Locale.ROOT); val g = grid.uppercase(Locale.ROOT)
+        val c = call.uppercase(Locale.ROOT); val g = formatGrid(grid)
         val first = if ('/' in c) "$c $power" else "$c ${g.take(4)} $power"
         val third = "<$c> $g $power"
         return when(type) { MessageType.TYPE1, MessageType.TYPE2 -> listOf(first); MessageType.TYPE3 -> listOf(third); MessageType.AUTO -> listOf(first, third) }

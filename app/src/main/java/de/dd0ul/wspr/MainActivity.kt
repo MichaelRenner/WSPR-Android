@@ -17,6 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -63,11 +68,11 @@ class MainActivity : ComponentActivity() {
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
-    val next = Instant.ofEpochMilli(WsprAudio.nextSlot(now.toEpochMilli()))
+    val next = Instant.ofEpochMilli(audio.nextTxSlot ?: WsprAudio.nextSlot(now.toEpochMilli()))
     Scaffold(bottomBar = { NavigationBar { listOf("TX", "RX", "Settings").forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-            Text("v0.0.4 · Timed WSPR TX", style = MaterialTheme.typography.labelMedium)
+            Text("v0.0.5 · Timed WSPR TX", style = MaterialTheme.typography.labelMedium)
             Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text("Next TX: ${fmt.format(next)} · ${next.epochSecond - now.epochSecond}s")
             HorizontalDivider()
@@ -76,12 +81,34 @@ class MainActivity : ComponentActivity() {
                     Text("Message type")
                     Choice(s.type.label, MessageType.entries.map { it.label }) { label -> update(s.copy(type = MessageType.entries.first { it.label == label })) }
                     OutlinedTextField(s.call, { update(s.copy(call = it.uppercase(Locale.ROOT).take(16))) }, label = { Text("Callsign") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (s.type != MessageType.TYPE2) OutlinedTextField(if (s.type == MessageType.TYPE1) s.grid.take(4) else s.grid, { v -> val g = v.uppercase(Locale.ROOT); update(s.copy(grid = if (s.type == MessageType.TYPE1 && g.length == 4 && g == s.grid.take(4)) s.grid else g.take(if(s.type == MessageType.TYPE1) 4 else 6))) }, label = { Text(if(s.type == MessageType.TYPE1) "Grid locator (4 characters)" else "Grid locator (6 characters)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (s.type != MessageType.TYPE2) {
-                        OutlinedButton(onClick = {
-                            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
-                            else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                        }, enabled = !audio.active) { Text("Get Locator from GPS") }
+                        OutlinedTextField(
+                            value = if (s.type == MessageType.TYPE1) s.grid.take(4) else s.grid,
+                            onValueChange = { v ->
+                                val g = formatGrid(v).take(if (s.type == MessageType.TYPE1) 4 else 6)
+                                update(s.copy(grid = if (s.type == MessageType.TYPE1 && g == s.grid.take(4)) s.grid else g))
+                            },
+                            label = { Text(if (s.type == MessageType.TYPE1) "Grid locator (4 characters)" else "Grid locator (6 characters)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            trailingIcon = {
+                                IconButton(onClick = {
+                                    if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
+                                    else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                }, enabled = !audio.active, modifier = Modifier.semantics { contentDescription = "Get locator from GPS" }) {
+                                    val tint = if (audio.active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary
+                                    Canvas(Modifier.size(24.dp)) {
+                                        val r = size.minDimension / 2f
+                                        val w = 2.dp.toPx()
+                                        drawCircle(tint, radius = r * 0.63f, style = Stroke(w))
+                                        drawCircle(tint, radius = r * 0.16f)
+                                        for (d in listOf(Offset(1f, 0f), Offset(-1f, 0f), Offset(0f, 1f), Offset(0f, -1f))) {
+                                            drawLine(tint, center + d * (r * 0.65f), center + d * (r * 0.95f), strokeWidth = w)
+                                        }
+                                    }
+                                }
+                            }
+                        )
                         if (gpsStatus.isNotEmpty()) Text(gpsStatus, style = MaterialTheme.typography.bodySmall)
                     }
                     Text("RF transmit power")
@@ -90,7 +117,11 @@ class MainActivity : ComponentActivity() {
                     OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text("Lowest audio tone (Hz)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("Audio level: ${s.level}%")
                     Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(false, {}, enabled = false); Spacer(Modifier.width(10.dp)); Text("Repeat transmissions (planned)") }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.repeat, { update(s.copy(repeat = it)) }, enabled = !audio.active); Spacer(Modifier.width(10.dp)); Text("Repeat transmissions") }
+                    if (s.repeat) {
+                        Text("TX probability: ${s.txProbability}% per UTC slot")
+                        Slider(s.txProbability.toFloat(), { update(s.copy(txProbability = it.toInt().coerceIn(1,100))) }, valueRange = 1f..100f, enabled = !audio.active)
+                    }
                     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text("Message preview"); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(it, color = MaterialTheme.colorScheme.error) } } }
                     val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
                     if (encoded.isNotEmpty()) {
@@ -103,8 +134,9 @@ class MainActivity : ComponentActivity() {
                     if(s.type == MessageType.TYPE3) Text("Receiver must already know the callsign hash.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { audio.arm(s) }, enabled = !audio.active && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text("START TX") }; OutlinedButton(onClick = { audio.stop() }, enabled = audio.active) { Text("STOP") }; OutlinedButton(onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text("Test tone") } }
                     Text(audio.status)
+                    Text("Completed: ${audio.completed} · Skipped: ${audio.skipped}")
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
-                    Text("Single TX at even UTC minute + 1 s. Auto sends first message only in this version. Keep app in foreground. No CAT/PTT.")
+                    Text("TX at even UTC minute + 1 s. Auto alternates after completed transmissions in repeat mode. Single TX sends the first message. Keep app in foreground. No CAT/PTT.")
                 }
                 1 -> { Text("Receiver", style = MaterialTheme.typography.titleLarge); Text("Audio capture, waterfall and decoder are planned. No simulated reports.") }
                 2 -> { Text("Audio interfaces", style = MaterialTheme.typography.titleLarge); Text("Output (TX)"); DeviceChoice(s.output, audio.outputs, audio) { update(s.copy(output = it)) }; Text("Input (RX, saved only)"); DeviceChoice(s.input, audio.inputs, audio) { update(s.copy(input = it)) }; Text(audio.status); Text("Input capture will be implemented later."); Text("Station settings are saved automatically on this device."); Text("No network access, CAT, PTT or WSPRnet upload.") }

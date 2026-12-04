@@ -31,13 +31,24 @@ class AudioController(context: Context) {
     private var scheduled: Runnable? = null
     private var target = 0L
     private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var session: Station? = null
+    var completed by mutableStateOf(0); private set
+    var skipped by mutableStateOf(0); private set
+    var nextTxSlot by mutableStateOf<Long?>(null); private set
     fun arm(station: Station) {
         stop()
-        val token = generation
-        val message = station.messages().firstOrNull() ?: return
-        val symbols = try { WsprEncoder.encode(message) } catch (e: Exception) { status = "Encoding failed: ${e.message}"; return }
-        val frequency = station.frequency.toIntOrNull() ?: return
+        completed = 0; skipped = 0
+        session = station
         level = station.level.coerceIn(0,100) / 100f
+        prepareNext(station)
+    }
+    private fun prepareNext(station: Station) {
+        val token = generation
+        val messages = station.messages()
+        if (messages.isEmpty()) { stop("Invalid message"); return }
+        val message = messages[TxPolicy.messageIndex(completed, messages.size)]
+        val symbols = try { WsprEncoder.encode(message) } catch (e: Exception) { stop("Encoding failed: ${e.message}"); return }
+        val frequency = station.frequency.toIntOrNull() ?: run { stop("Invalid frequency"); return }
         active = true; armed = true; wspr = true; status = "Preparing WSPR audio"
         executor.execute {
             val result = runCatching { WsprAudio.pcm(symbols, frequency) { generation != token || Thread.currentThread().isInterrupted } }
@@ -63,6 +74,7 @@ class AudioController(context: Context) {
             expected = device?.id; confirmed = null
             t.addOnRoutingChangedListener(listener, handler)
             target = WsprAudio.nextSlot(System.currentTimeMillis() + 1500)
+            nextTxSlot = target
             status = "Waiting for UTC slot: $message"
             val run = object : Runnable {
                 override fun run() {
@@ -70,7 +82,15 @@ class AudioController(context: Context) {
                     val remaining = target - 1000 - System.currentTimeMillis()
                     if (remaining > 0) { handler.postDelayed(this, minOf(remaining, 100)); return }
                     if (remaining < -250) { stop("Missed UTC slot; arm again"); return }
-                    try { armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
+                    if (station.repeat && !TxPolicy.shouldTransmit(station.txProbability, kotlin.random.Random.nextInt(100))) {
+                        skipped++
+                        target = WsprAudio.nextSlot(System.currentTimeMillis() + 1500)
+                        nextTxSlot = target
+                        status = "Slot skipped ($skipped); next message: $message"
+                        handler.postDelayed(this, 100)
+                        return
+                    }
+                    try { nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }
                 }
             }
@@ -79,7 +99,7 @@ class AudioController(context: Context) {
     }
     private val listener = AudioRouting.OnRoutingChangedListener { checkRoute() }
     private val poll = object : Runnable {
-        override fun run() { checkRoute(); if (track != null) handler.postDelayed(this, 100) }
+        override fun run() { checkRoute(); if (track != null && !armed) handler.postDelayed(this, 100) }
     }
     private val callback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) { refresh() }
@@ -155,25 +175,34 @@ class AudioController(context: Context) {
             if (wspr) {
                 val frames = t.playbackHeadPosition
                 progress = ((frames - WsprAudio.RATE).toFloat() / WsprAudio.TOTAL).coerceIn(0f, 1f)
-                if (frames >= WsprAudio.TOTAL + WsprAudio.RATE) stop("WSPR transmission complete")
+                if (frames >= WsprAudio.TOTAL + WsprAudio.RATE) finishTransmission()
                 else if (SystemClock.elapsedRealtime() - started > 114000) stop("WSPR playback timeout")
             } else if (SystemClock.elapsedRealtime() - started >= 30000) stop("Test tone finished (30 s)")
         } catch (e: Exception) { stop("Audio error: ${e.message}") }
+    }
+    private fun finishTransmission() {
+        completed++
+        val current = session
+        if (current == null || !current.repeat) { stop("WSPR transmission complete"); return }
+        releaseTrack()
+        prepareNext(current)
     }
     fun setLevel(percent: Int) {
         level = percent.coerceIn(0,100) / 100f
         if (confirmed != null) runCatching { track?.setVolume(level) }
     }
-    fun stop(message: String = "Idle") {
+    private fun releaseTrack() {
         handler.removeCallbacks(poll)
         scheduled?.let { handler.removeCallbacks(it) }; scheduled = null
-        generation++; armed = false; wspr = false; progress = 0f
+        generation++; armed = false; wspr = false; progress = 0f; nextTxSlot = null
         val t = track; track = null; active = false; expected = null; confirmed = null
         if (t != null) {
             runCatching { t.setVolume(0f) }; runCatching { t.removeOnRoutingChangedListener(listener) }
             runCatching { t.stop() }; runCatching { t.release() }
         }
-        status = message
+    }
+    fun stop(message: String = "Idle") {
+        releaseTrack(); session = null; status = message
     }
     fun close() { stop(); executor.shutdownNow(); manager.unregisterAudioDeviceCallback(callback) }
 }

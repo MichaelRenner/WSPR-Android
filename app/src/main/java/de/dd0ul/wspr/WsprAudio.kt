@@ -40,6 +40,6 @@ object Maidenhead {
         val c = floor((x - a * 20) / 2).toInt(); val d = floor(y - b * 10).toInt()
         val e = floor((x - a * 20 - c * 2) * 12).toInt().coerceIn(0,23)
         val f = floor((y - b * 10 - d) * 24).toInt().coerceIn(0,23)
-        return "${'A'+a}${'A'+b}$c$d${'A'+e}${'A'+f}"
+        return "${'A'+a}${'A'+b}$c$d${'a'+e}${'a'+f}"
     }
 }
