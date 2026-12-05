@@ -3,7 +3,7 @@
     <string name="wspr_settings">Paramètres</string>
     <string name="wspr_language">Langue</string>
     <string name="wspr_system_language">Langue du système</string>
-    <string name="wspr_version">v0.0.10 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.0.11 · WSPR TX / RX</string>
     <string name="wspr_start_tx">DÉMARRER TX</string>
     <string name="wspr_stop">ARRÊTER</string>
     <string name="wspr_test_tone">Tonalité de test</string>
@@ -36,7 +36,7 @@
     <string name="wspr_start_rx">DÉMARRER RX</string>
     <string name="wspr_stop_rx">ARRÊTER RX</string>
     <string name="wspr_rms">Entrée RMS : %1$.1f dBFS</string>
-    <string name="wspr_waterfall_info">48 kHz · FFT 32768 · 1,465 Hz/bin · ligne récente en haut</string>
+    <string name="wspr_waterfall_info">48 kHz · FFT 32768 · 1,465 Hz/bin · ligne récente en haut · historique : 120 s</string>
     <string name="wspr_rx_wait">Attendre un créneau UTC complet de deux minutes. Le premier créneau incomplet est ignoré.</string>
     <string name="wspr_rx_decoding">Décodage WSPR en cours…</string>
     <string name="wspr_rx_decode_error">Échec du décodage.</string>
@@ -77,4 +77,7 @@
     <string name="wspr_tx_complete">Émission terminée</string>
     <string name="wspr_failed_check">Échec de la vérification.</string>
     <string name="wspr_rx_snr">SNR : %1$+.0f dB</string>
+    <string name="wspr_rx_sync">Synchronisation RX sur UTC…</string>
+    <string name="wspr_rx_countdown">Prochain créneau RX complet dans %1$d s</string>
+    <string name="wspr_rx_slot_progress">Créneau RX : %1$d / 120 s</string>
 </resources>

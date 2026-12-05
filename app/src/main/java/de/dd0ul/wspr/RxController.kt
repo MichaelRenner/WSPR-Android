@@ -27,6 +27,7 @@ class RxController(context: Context) {
     @Volatile private var generation = 0L
     private var record: AudioRecord? = null
     var active by mutableStateOf(false); private set
+    var firstEligibleSlotMillis by mutableStateOf<Long?>(null); private set
     var status by mutableStateOf("Idle"); private set
     var rows by mutableStateOf<List<FloatArray>>(emptyList()); private set
     var level by mutableStateOf(-160f); private set
@@ -119,7 +120,12 @@ class RxController(context: Context) {
                         }
                         capture.feed(samples, originMillis)
                         val line = RxSpectrum.spectrum(samples, hz); val rms = RxSpectrum.rms(samples); val name = audio.label(d)
-                        handler.post { if (generation == token) { rows = (rows + listOf(line)).takeLast(120); level = rms; route = name; status = "Receiving" } }
+                        val firstSlot = capture.firstEligibleSlotMillis
+                        handler.post { if (generation == token) {
+                            firstEligibleSlotMillis = firstSlot
+                            rows = (rows + listOf(line)).takeLast(RxSpectrum.HISTORY_ROWS)
+                            level = rms; route = name; status = "Receiving"
+                        } }
                     }
                 } catch (e: Exception) { handler.post { if (generation == token) stop(e.message ?: "Capture failed") } }
                 finally { runCatching { r.release() } }
@@ -127,7 +133,7 @@ class RxController(context: Context) {
         } catch (e: Exception) { val r = record; stop(e.message ?: "Capture failed"); runCatching { r?.release() } }
     }
     fun stop(message: String = "Idle") {
-        generation++; active = false; decoding = false; status = message; route = ""
+        generation++; active = false; firstEligibleSlotMillis = null; decoding = false; status = message; route = ""
         val r = record; record = null
         if (r != null) runCatching { r.stop() }
     }
