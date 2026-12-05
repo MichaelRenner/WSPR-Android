@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.7
+- Experimental offline WSPR RX decoder (types 1–3), multiple separated signals per full UTC slot, persistent collision-aware callsign hashes.
+- Received-message list with UTC, audio frequency, DT, estimated SNR, sync, callsign, locator and power.
+- System, English, German and French language selection; persisted UI preference.
+- Migrated deprecated Kotlin `kotlinOptions` to typed `compilerOptions`; other project warnings require full build log.
+- Standalone Kotlin tests passed: six message vectors, FEC, two noisy 48 kHz signals, noise/CW rejection, cancellation and partial UTC slot.
+- Full Android build, hardware and off-air tests pending. No drift correction, wsprd deep search, CAT/PTT or WSPRnet upload.
+
 ## 0.0.6
 - Live audio capture, input routing checks, RMS meter and FFT waterfall.
 - On-demand microphone permission; TX and RX mutually exclusive.
