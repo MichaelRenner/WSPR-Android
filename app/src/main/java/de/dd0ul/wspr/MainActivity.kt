@@ -187,6 +187,7 @@ class MainActivity : ComponentActivity() {
                         Text(ui(R.string.wspr_rx_spots), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         TextButton(onClick = { rx.clearSpots() }, enabled = rx.spots.isNotEmpty()) { Text(ui(R.string.wspr_rx_clear)) }
                     }
+                    Text(ui(R.string.wspr_rx_info), style = MaterialTheme.typography.bodySmall)
                     if (rx.spots.isEmpty()) Text(ui(R.string.wspr_rx_none))
                     else Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         rx.spots.forEachIndexed { index, spot ->
@@ -196,7 +197,6 @@ class MainActivity : ComponentActivity() {
                             spot.snrDb?.let { Text(ui(R.string.wspr_rx_snr, it), style = MaterialTheme.typography.bodySmall) }
                         }
                     } }
-                    Text(ui(R.string.wspr_rx_info), style = MaterialTheme.typography.bodySmall)
                     Text(ui(R.string.wspr_rx_hash_info), style = MaterialTheme.typography.bodySmall)
                 }
                 2 -> {

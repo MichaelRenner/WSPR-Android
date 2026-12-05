@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.10 (experimental)
+- Simplify RX results: signed SNR, audio frequency and DT; show wsprd and 2500 Hz reference bandwidth once above the list. Update all three languages and the displayed version.
+- Extend native host integration tests with reproducible noise at nominal -12 and -18 dB SNR, and two simultaneous stations at -12 and -15 dB.
+- Preserve the original strong-signal tests, native decoder, TX, audio capture and Node.js 24 workflow.
+- 0.0.9 host and Android device decoding confirmed by user; new tests and APK require CI validation.
+
 ## 0.0.9 (experimental, CI/device validation pending)
 - Integrate the C2 adapter prepared for 0.0.8; run upstream wsprd in a separate native process per slot.
 - GitHub Actions installs NDK/CMake, builds host and Android binaries, and packages four ABIs.
