@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Main-thread lifecycle; capture and FFT run on a single worker. */
 class RxController(context: Context) {
+    private val nativeExecutable = java.io.File(context.applicationInfo.nativeLibraryDir, "libwsprd.so")
+    private val nativeCache = context.cacheDir
     private val manager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -32,7 +34,7 @@ class RxController(context: Context) {
     var route by mutableStateOf(""); private set
     /** Learn known calls first; never resolve a known hash collision arbitrarily. */
     private fun learnCalls(newSpots: List<WsprRxDecoder.Spot>) {
-        val learned = newSpots.filter { it.hash == null }.groupBy { WsprRxDecoder.hash(it.call).toString() }
+        val learned = newSpots.filter { it.hash == null && !it.call.startsWith("<") }.groupBy { WsprRxDecoder.hash(it.call).toString() }
         if (learned.isNotEmpty()) {
             val editor = hashes.edit()
             for ((key, group) in learned) {
@@ -54,7 +56,7 @@ class RxController(context: Context) {
         try {
             decoderWorker.execute {
                 try {
-                    val found = WsprRxDecoder.decode(slot, hz, re, im) { generation != token }
+                    val found = WsprNative.decode(nativeExecutable, nativeCache, slot, hz, re, im) { generation != token }
                     handler.post {
                         if (generation == token) {
                             learnCalls(found)

@@ -1,6 +1,8 @@
 # WSPR for Android
 
-Version 0.0.7 — Timed WSPR TX and experimental offline RX decoder. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.9 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+
+For the experimental native decoder build, see [WSPRD-INTEGRATION.md](WSPRD-INTEGRATION.md). The older deployment and RX notes below describe 0.0.7 unless explicitly stated otherwise.
 
 ## Implemented
 - TX, RX and Settings tabs; RX captures local audio and displays a live waterfall.

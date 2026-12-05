@@ -44,6 +44,7 @@
     <string name="wspr_rx_spots">Dekodierte Nachrichten</string>
     <string name="wspr_rx_clear">Liste leeren</string>
     <string name="wspr_rx_none">Noch keine Nachrichten dekodiert.</string>
+    <string name="wspr_rx_native_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · wsprd</string>
     <string name="wspr_rx_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · Sync %4$.0f%%</string>
     <string name="wspr_rx_info">Experimenteller Decoder. Audiofrequenz, DT und SNR sind Näherungswerte. Sync ist kein SNR. Keine Driftkorrektur oder Uploads.</string>
     <string name="wspr_rx_hash_info">Spitze Klammern kennzeichnen ein gehashtes Rufzeichen; # bedeutet unbekannt oder mehrdeutig. Gelernte Rufzeichen werden lokal gespeichert.</string>

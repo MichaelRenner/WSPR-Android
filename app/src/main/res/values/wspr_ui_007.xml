@@ -44,6 +44,7 @@
     <string name="wspr_rx_spots">Decoded messages</string>
     <string name="wspr_rx_clear">Clear list</string>
     <string name="wspr_rx_none">No messages decoded yet.</string>
+    <string name="wspr_rx_native_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · wsprd</string>
     <string name="wspr_rx_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · Sync %4$.0f%%</string>
     <string name="wspr_rx_info">Experimental decoder. Audio frequency, DT and SNR are estimates. Sync is not SNR. No drift correction or uploads.</string>
     <string name="wspr_rx_hash_info">Angle brackets indicate a hashed callsign; # means unknown or ambiguous. Learned calls are stored locally.</string>

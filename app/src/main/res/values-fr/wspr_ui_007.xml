@@ -44,6 +44,7 @@
     <string name="wspr_rx_spots">Messages décodés</string>
     <string name="wspr_rx_clear">Effacer la liste</string>
     <string name="wspr_rx_none">Aucun message décodé pour le moment.</string>
+    <string name="wspr_rx_native_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · wsprd</string>
     <string name="wspr_rx_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · Sync %4$.0f%%</string>
     <string name="wspr_rx_info">Décodeur expérimental. Fréquence audio, DT et SNR approximatifs. Sync ne représente pas le SNR. Pas de correction de dérive ni d’envoi.</string>
     <string name="wspr_rx_hash_info">Les chevrons indiquent un indicatif haché ; # signifie inconnu ou ambigu. Les indicatifs appris sont conservés localement.</string>
