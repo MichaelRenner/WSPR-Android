@@ -37,6 +37,19 @@ internal class UsbCat(private val context: Context) {
     var detail by mutableStateOf("")
         private set
 
+    private val pendingDial = java.util.concurrent.atomic.AtomicReference<Dial?>(null)
+    var tuning by mutableStateOf(false)
+        private set
+    var tuneFailed by mutableStateOf(false)
+        private set
+
+    fun tune(dial: Dial) {
+        if (!active || frequency == null || tuning || wanted != null || releaseWarning) return
+        tuning = true
+        tuneFailed = false
+        pendingDial.set(dial)
+    }
+
     var pttEnabled by mutableStateOf(false)
     @Volatile private var wanted: Any? = null
     @Volatile private var acknowledged: Any? = null
@@ -156,6 +169,31 @@ internal class UsbCat(private val context: Context) {
                                 }
                                 continue
                             }
+                            val dial = pendingDial.getAndSet(null)
+                            if (dial != null && wanted == null && !ptt.held) {
+                                val tuner = DialTuner({ bytes ->
+                                    if (session != generation) throw IOException("CAT disconnected")
+                                    port.write(bytes, 300)
+                                }) { accept ->
+                                    val end = SystemClock.elapsedRealtime() + 700
+                                    var data = byteArrayOf()
+                                    var accepted = false
+                                    while (!accepted && session == generation && SystemClock.elapsedRealtime() < end) {
+                                        val n = port.read(chunk, 75)
+                                        if (n > 0) {
+                                            data = data.takeLast(128).toByteArray() + chunk.copyOf(n)
+                                            accepted = accept(data)
+                                        }
+                                    }
+                                    if (!accepted) throw IOException("CAT readback")
+                                }
+                                val success = try { tuner.tune(model, dial); true } catch (e: IOException) { false }
+                                main.post { if (session == generation) {
+                                    tuning = false
+                                    tuneFailed = !success
+                                    frequency = if (success) dial.hz else null
+                                } }
+                            }
                             port.write(model.query, 300)
                             var data = byteArrayOf()
                             var hz: Long? = null
@@ -196,8 +234,11 @@ internal class UsbCat(private val context: Context) {
     }
 
     fun stop(reason: Int = R.string.cat_idle) {
-        releasePtt()
         generation++
+        pendingDial.set(null)
+        tuning = false
+        tuneFailed = false
+        releasePtt()
         waiting = null
         active = false
         frequency = null

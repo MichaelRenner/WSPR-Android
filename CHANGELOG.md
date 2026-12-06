@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.0
+- Add manual WSPR dial-frequency selection to both TX and RX, simplex CAT tuning and frequency readback for all three radio profiles.
+
 ## 0.0.15
 - Automatically receive in the foreground between actual WSPR transmissions, including skipped and armed slots. Keep local RX decodes separate from remote TX reports.
 - Query WSPRnet data via wspr.live by completed UTC slot and transmitter callsign, retry for about ten minutes and list reporters on the TX tab.

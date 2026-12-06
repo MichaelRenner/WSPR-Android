@@ -1,6 +1,6 @@
 # WSPR for Android
 
-Version 0.0.15 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.1.0 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Install the test APK
 
@@ -13,6 +13,12 @@ adb -d install -r "$apkdir/app-debug.apk"
 ```
 
 Android requires compatible signing keys for an in-place update. Uninstalling the existing app removes its settings.
+
+## Manual WSPR band selection (0.1.0)
+
+Connect USB CAT in Settings and select a band on the TX or RX tab. Both controls share the live VFO readback. Selecting a frequency explicitly configures simplex (Yaesu MAIN, Kenwood VFO A, Xiegu active VFO). The app checks the dial frequency returned by the radio. Keep USB or data USB selected and disable any RIT/XIT offsets for operation on the displayed dial. Tuning is available while TX is disarmed. The receive capture restarts after tuning to avoid mixing two bands in one decode.
+
+For example, on 2 m select **144.489000 MHz**. With the lowest audio tone at 1500 Hz the nominal first RF tone is 144.490500 MHz. Frequency changes are manual. The preset list goes from 160 m to 6 m for all three profiles, with 2 m and 70 cm also available on FTX-1.
 
 ## Automatic RX and TX reports (0.0.15)
 

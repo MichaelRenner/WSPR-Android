@@ -3,7 +3,7 @@
     <string name="wspr_settings">Paramètres</string>
     <string name="wspr_language">Langue</string>
     <string name="wspr_system_language">Langue du système</string>
-    <string name="wspr_version">v0.0.15 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.1.0 · WSPR TX / RX</string>
     <string name="wspr_start_tx">DÉMARRER TX</string>
     <string name="wspr_stop">ARRÊTER</string>
     <string name="wspr_test_tone">Tonalité de test</string>
@@ -101,4 +101,8 @@
     <string name="tx_reports_empty">Aucun rapport pendant la période de recherche.</string>
     <string name="tx_reports_error">Échec de la recherche.</string>
     <string name="tx_reports_retry">Échec de la recherche. Nouvel essai prévu.</string>
+    <string name="dial_choose">Choisir la fréquence WSPR du VFO</string>
+    <string name="dial_connect">Connecter le CAT USB dans les réglages pour choisir une bande</string>
+    <string name="dial_tuning">Réglage de la fréquence RX/TX…</string>
+    <string name="dial_failed">Réglage CAT non confirmé. Vérifier la radio et choisir de nouveau la bande.</string>
 </resources>
