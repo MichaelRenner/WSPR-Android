@@ -59,6 +59,8 @@ internal class UsbCat(private val context: Context) {
 
     private fun port(device: UsbDevice): UsbSerialPort? {
         val driver = when (radio) {
+            CatRadio.TS480 -> UsbSerialProber.getDefaultProber().probeDevice(device)
+                ?.takeIf { it.ports.size == 1 } ?: return null
             CatRadio.FTX1 -> if (device.vendorId == 0x10c4 && device.interfaceCount == 2)
                 Cp21xxSerialDriver(device) else return null
             CatRadio.X6100 -> if (device.vendorId == 0x1a86 && CdcAcmSerialDriver.probe(device))
@@ -98,7 +100,14 @@ internal class UsbCat(private val context: Context) {
                 val connection = usb.openDevice(port.driver.device) ?: throw IOException("USB open")
                 try {
                     port.open(connection)
-                    port.setParameters(speed, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+                    val stopBits = if (model == CatRadio.TS480 && speed == 4800)
+                        UsbSerialPort.STOPBITS_2 else UsbSerialPort.STOPBITS_1
+                    port.setParameters(speed, 8, stopBits, UsbSerialPort.PARITY_NONE)
+                    if (model == CatRadio.TS480) {
+                        if (UsbSerialPort.FlowControl.RTS_CTS in port.supportedFlowControl)
+                            port.flowControl = UsbSerialPort.FlowControl.RTS_CTS
+                        else port.setRTS(true)
+                    }
                     val chunk = ByteArray(256)
                     var misses = 0
                     while (session == generation) {
@@ -109,7 +118,7 @@ internal class UsbCat(private val context: Context) {
                         while (session == generation && hz == null && SystemClock.elapsedRealtime() < deadline) {
                             val count = port.read(chunk, 100)
                             if (count > 0) {
-                                data = data.takeLast(32).toByteArray() + chunk.copyOf(count)
+                                data = data.takeLast(64).toByteArray() + chunk.copyOf(count)
                                 hz = model.frequency(data)
                             }
                         }

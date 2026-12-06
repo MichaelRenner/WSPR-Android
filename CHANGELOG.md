@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.0.13
+- Read the Kenwood TS-480HX/SAT operating frequency over its RS-232 COM port using a supported single-port USB serial adapter. Hardware test pending.
+
 ## 0.0.12
 - Add read-only USB CAT frequency monitoring for the Yaesu FTX-1 MAIN VFO and Xiegu X6100. Device validation pending.
 

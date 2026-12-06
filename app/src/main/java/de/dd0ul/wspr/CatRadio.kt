@@ -2,15 +2,21 @@ package de.dd0ul.wspr
 
 internal enum class CatRadio(val label: String, val baud: Int, val port: Int) {
     FTX1("Yaesu FTX-1", 38400, 0),
-    X6100("Xiegu X6100", 19200, 1);
+    X6100("Xiegu X6100", 19200, 1),
+    TS480("Kenwood TS-480HX / TS-480SAT", 9600, 0);
 
     val query: ByteArray get() = when (this) {
+        TS480 -> "IF;".toByteArray(Charsets.US_ASCII)
         FTX1 -> "FA;".toByteArray(Charsets.US_ASCII)
         X6100 -> byteArrayOf(0xfe.toByte(), 0xfe.toByte(), 0xa4.toByte(), 0xe0.toByte(), 3, 0xfd.toByte())
     }
 
     // Only accept a complete reply to the frequency query. CI-V can echo requests.
     fun frequency(data: ByteArray): Long? {
+        if (this == TS480) {
+            return kenwoodReply.findAll(data.toString(Charsets.US_ASCII)).lastOrNull()
+                ?.groupValues?.get(1)?.toLong()?.takeIf { it > 0 }
+        }
         if (this == FTX1) {
             return yaesuReply.findAll(data.toString(Charsets.US_ASCII)).lastOrNull()
                 ?.groupValues?.get(1)?.toLong()?.takeIf { it in 30000L..470000000L }
@@ -32,5 +38,8 @@ internal enum class CatRadio(val label: String, val baud: Int, val port: Int) {
         return null
     }
 
-    companion object { private val yaesuReply = Regex("FA([0-9]{9});") }
+    companion object {
+        private val yaesuReply = Regex("FA([0-9]{9});")
+        private val kenwoodReply = Regex("IF([0-9]{11}) {5}[ 0-9+-]{18} ;")
+    }
 }
