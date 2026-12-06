@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,25 +42,28 @@ class MainActivity : ComponentActivity() {
     private lateinit var rx: RxController
     private lateinit var locator: LocatorController
     private lateinit var cat: UsbCat
+    private val reports = TxReports()
+    private var foreground by mutableStateOf(false)
+    override fun onResume() { super.onResume(); foreground = true }
     override fun onStop() { cat.stop(); super.onStop() }
-    override fun onPause() { audio.stop(); rx.stop(); locator.cancel(); super.onPause() }
-    override fun onDestroy() { cat.close(); rx.close(); audio.close(); super.onDestroy() }
+    override fun onPause() { foreground = false; audio.stop(); rx.stop(); locator.cancel(); super.onPause() }
+    override fun onDestroy() { reports.close(); cat.close(); rx.close(); audio.close(); super.onDestroy() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val store = StationStore(this)
         cat = UsbCat(this)
-        audio = AudioController(this, cat)
         rx = RxController(this)
+        audio = AudioController(this, cat, rx::suspendForPlayback, reports::completed)
         locator = LocatorController(this)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat) } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat, foreground, reports) } }
     }
 }
 
-@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: UsbCat) {
+@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: UsbCat, foreground: Boolean, reports: TxReports) {
     var s by remember { mutableStateOf(store.load()) }
-    fun update(next: Station) { if (next.copy(level = s.level) != s) { audio.stop(); rx.stop() }; if (next.level != s.level) audio.setLevel(next.level); s = next; store.save(next) }
+    fun update(next: Station) { if (next.copy(level = s.level) != s) { audio.stop() }; if (next.input != s.input || next.frequency != s.frequency) rx.stop(); if (next.level != s.level) audio.setLevel(next.level); s = next; store.save(next) }
     val context = LocalContext.current
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
@@ -82,8 +86,28 @@ class MainActivity : ComponentActivity() {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) getLocator() else gpsStatus = { it(R.string.wspr_location_permission) }
     }
+    var micGranted by remember { mutableStateOf(false) }
+    var micRequested by rememberSaveable { mutableStateOf(false) }
     val rxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio) else rx.stop("Microphone permission denied")
+        micGranted = granted
+        if (!granted) rx.stop("Microphone permission denied")
+    }
+    LaunchedEffect(foreground) {
+        if (foreground) {
+            micGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (!micGranted && !micRequested) {
+                micRequested = true
+                rxPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+    LaunchedEffect(foreground, micGranted, audio.playing, s.input, s.frequency) {
+        if (foreground && micGranted && !audio.playing) {
+            while (true) {
+                if (!rx.active && !audio.playing) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio)
+                delay(2000)
+            }
+        }
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(Instant.now()) }
@@ -93,7 +117,7 @@ class MainActivity : ComponentActivity() {
                     val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { rx.stop(); audio.arm(s) }, enabled = !audio.active && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }; OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { rx.stop(); audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }; OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
@@ -113,7 +137,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        NavigationBar { listOf("TX", "RX", ui(R.string.wspr_settings)).forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { if (tab != i) { rx.stop(); audio.stop(); tab = i } }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } } }) { padding ->
+        NavigationBar { listOf("TX", "RX", ui(R.string.wspr_settings)).forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } } }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
             Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
@@ -132,6 +156,7 @@ class MainActivity : ComponentActivity() {
                         Text(ui(R.string.wspr_probability, s.txProbability))
                         Slider(s.txProbability.toFloat(), { update(s.copy(txProbability = it.toInt().coerceIn(1,100))) }, valueRange = 1f..100f, enabled = s.repeat && !audio.active)
                     }
+                    TxReportTable(reports, ui)
                     Text(ui(R.string.wspr_message_type))
                     val typeLabels = MessageType.entries.map { type -> ui(when (type) {
                         MessageType.TYPE1 -> R.string.wspr_type1
@@ -191,12 +216,8 @@ class MainActivity : ComponentActivity() {
                 1 -> {
                     Text(ui(R.string.wspr_receiver), style = MaterialTheme.typography.titleLarge)
                     Text(ui(R.string.wspr_input, if (s.input.isEmpty()) ui(R.string.wspr_android_default) else audio.selectedLabel(s.input, audio.inputs)))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio)
-                            else rxPermission.launch(Manifest.permission.RECORD_AUDIO)
-                        }, enabled = !rx.active, modifier = Modifier.weight(1f)) { Text(ui(R.string.wspr_start_rx)) }
-                        OutlinedButton(onClick = { rx.stop() }, enabled = rx.active, modifier = Modifier.weight(1f)) { Text(ui(R.string.wspr_stop_rx)) }
+                    if (!micGranted) TextButton(onClick = { rxPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
+                        Text(ui(R.string.rx_allow_mic))
                     }
                     Text(ui.status(rx.status) + if (rx.route.isNotEmpty()) " · ${rx.route}" else "")
                     Text(ui(R.string.wspr_rms, rx.level))
@@ -257,6 +278,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+@Composable private fun TxReportTable(reports: TxReports, ui: UiText) {
+    Text(ui(R.string.tx_reports_title), style = MaterialTheme.typography.titleMedium)
+    if (reports.slots.isEmpty()) Text(ui(R.string.tx_reports_idle))
+    for (slot in reports.slots) {
+        Text("${reportTime(slot.utc)} · ${slot.call}", style = MaterialTheme.typography.labelLarge)
+        if (slot.spots.isNotEmpty()) {
+            Column(Modifier.horizontalScroll(rememberScrollState())) {
+                ReportRow(listOf(ui(R.string.tx_reporter), "Grid", "MHz", "dB", "km"))
+                for (spot in slot.spots) ReportRow(listOf(spot.reporter, spot.locator,
+                    String.format(Locale.ROOT, "%.6f", spot.hz / 1e6), spot.snr.toString(), spot.km.toString()))
+            }
+        }
+        val state = when {
+            slot.failed -> if (slot.finished) R.string.tx_reports_error else R.string.tx_reports_retry
+            slot.spots.isNotEmpty() -> null
+            slot.finished -> R.string.tx_reports_empty
+            else -> R.string.tx_reports_wait
+        }
+        if (state != null) Text(ui(state), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable private fun ReportRow(values: List<String>) {
+    Row { values.forEachIndexed { index, value ->
+        Text(value, Modifier.width(listOf(92, 68, 96, 42, 52)[index].dp), style = MaterialTheme.typography.bodySmall)
+    } }
+}
+
 @Composable private fun Choice(selected: String, choices: List<String>, onChoose: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box { OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(selected + "  ▾") }; DropdownMenu(expanded = open, onDismissRequest = { open = false }) { choices.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { open = false; onChoose(option) }) } } }

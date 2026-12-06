@@ -12,12 +12,14 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /** Main-thread owned audio controller. No microphone capture in this release. */
-class AudioController internal constructor(context: Context, private val cat: UsbCat) {
+class AudioController internal constructor(context: Context, private val cat: UsbCat,
+    private val beforePlayback: () -> Unit, private val onCompleted: (Long, String) -> Unit) {
     private val manager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     var outputs by mutableStateOf(emptyList<AudioDeviceInfo>()); private set
     var inputs by mutableStateOf(emptyList<AudioDeviceInfo>()); private set
     var active by mutableStateOf(false); private set
+    var playing by mutableStateOf(false); private set
     var status by mutableStateOf("Idle"); private set
     private var track: AudioTrack? = null
     private var expected: Int? = null
@@ -95,7 +97,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
                         handler.postDelayed(this, 100)
                         return
                     }
-                    try { nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
+                    try { beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }
                 }
             }
@@ -156,6 +158,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
             expected = device?.id; confirmed = null; level = percent.coerceIn(0,100) / 100f
             started = SystemClock.elapsedRealtime(); active = true; status = "Checking audio route (muted)"
             t.addOnRoutingChangedListener(listener, handler)
+            beforePlayback(); playing = true
             t.play(); handler.post(poll)
         } catch (e: Exception) { stop("Audio error: ${e.message ?: e.javaClass.simpleName}") }
     }
@@ -200,6 +203,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
         } catch (e: Exception) { stop("Audio error: ${e.message}") }
     }
     private fun finishTransmission() {
+        session?.let { onCompleted(target - 1000L, it.call) }
         completed++
         val current = session
         if (current == null || !current.repeat) { stop("WSPR transmission complete"); return }
@@ -212,6 +216,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
     }
     private fun releaseTrack() {
         if (pttToken != null) cat.releasePtt()
+        playing = false
         pttToken = null
         audible = false
         handler.removeCallbacks(poll)

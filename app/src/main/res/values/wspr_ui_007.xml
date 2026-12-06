@@ -3,7 +3,7 @@
     <string name="wspr_settings">Settings</string>
     <string name="wspr_language">Language</string>
     <string name="wspr_system_language">System language</string>
-    <string name="wspr_version">v0.0.14 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.0.15 · WSPR TX / RX</string>
     <string name="wspr_start_tx">START TX</string>
     <string name="wspr_stop">STOP</string>
     <string name="wspr_test_tone">Test tone</string>
@@ -93,4 +93,12 @@
     <string name="cat_disconnect">Disconnect CAT</string>
     <string name="ptt_enable">CAT PTT for WSPR (FTX-1)</string>
     <string name="ptt_unconfirmed">RX not confirmed. Check the FTX-1 TX indicator.</string>
+    <string name="rx_allow_mic">Allow microphone access</string>
+    <string name="tx_reports_title">TX reports · WSPRnet via wspr.live</string>
+    <string name="tx_reports_idle">Reports appear after a completed WSPR transmission.</string>
+    <string name="tx_reporter">Reporter</string>
+    <string name="tx_reports_wait">Waiting for reports…</string>
+    <string name="tx_reports_empty">No reports in the lookup period.</string>
+    <string name="tx_reports_error">Lookup failed.</string>
+    <string name="tx_reports_retry">Lookup failed. Retrying…</string>
 </resources>
