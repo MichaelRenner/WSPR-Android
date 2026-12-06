@@ -30,6 +30,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneOffset
@@ -109,7 +113,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val pager = rememberPagerState(pageCount = { 3 })
+    val tab = pager.currentPage
+    val navScope = rememberCoroutineScope()
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
@@ -137,156 +143,174 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        NavigationBar { listOf("TX", "RX", ui(R.string.wspr_settings)).forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } } }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-            Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
-            Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            Text(ui(R.string.wspr_next_tx, fmt.format(next), (next.epochSecond - now.epochSecond).toString()))
-            if (cat.releaseWarning) Text(ui(R.string.ptt_unconfirmed), color = MaterialTheme.colorScheme.error)
-            if (cat.active || tab == 2) {
-                val hz = cat.frequency
-                Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status) + " " + cat.detail)
+        NavigationBar {
+            listOf("TX", "RX", ui(R.string.wspr_settings)).forEachIndexed { index, label ->
+                val selected = tab == index
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { navScope.launch { pager.animateScrollToPage(index) } },
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = MaterialTheme.colorScheme.primary,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary
+                    ),
+                    icon = { Text(listOf("TX", "RX", "⚙")[index]) },
+                    label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
+                )
             }
-            if (tab == 0 || tab == 1) {
-                val bands = Dial.forRadio(cat.radio)
-                val current = bands.firstOrNull { it.hz == cat.frequency }
-                val prompt = if (cat.active) R.string.dial_choose else R.string.dial_connect
-                Choice(current?.label ?: ui(prompt), bands.map { it.label },
-                    enabled = cat.frequency != null && !audio.active && !cat.tuning && !cat.releaseWarning) { label ->
-                    if (!audio.active) {
-                        rx.stop()
-                        cat.tune(bands.first { it.label == label })
-                    }
+        }
+    } }) { padding ->
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(padding),
+            verticalAlignment = Alignment.Top) { page ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
+                Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
+                Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                Text(ui(R.string.wspr_next_tx, fmt.format(next), (next.epochSecond - now.epochSecond).toString()))
+                if (cat.releaseWarning) Text(ui(R.string.ptt_unconfirmed), color = MaterialTheme.colorScheme.error)
+                if (cat.active || page == 2) {
+                    val hz = cat.frequency
+                    Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status) + " " + cat.detail)
                 }
-                if (cat.tuning) Text(ui(R.string.dial_tuning))
-                if (cat.tuneFailed) Text(ui(R.string.dial_failed), color = MaterialTheme.colorScheme.error)
-            }
-            HorizontalDivider()
-            when(tab) {
-                0 -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.repeat, { update(s.copy(repeat = it)) }, enabled = !audio.active); Spacer(Modifier.width(10.dp)); Text(ui(R.string.wspr_repeat)) }
-                    run {
-                        Text(ui(R.string.wspr_probability, s.txProbability))
-                        Slider(s.txProbability.toFloat(), { update(s.copy(txProbability = it.toInt().coerceIn(1,100))) }, valueRange = 1f..100f, enabled = s.repeat && !audio.active)
-                    }
-                    TxReportTable(reports, ui)
-                    Text(ui(R.string.wspr_message_type))
-                    val typeLabels = MessageType.entries.map { type -> ui(when (type) {
-                        MessageType.TYPE1 -> R.string.wspr_type1
-                        MessageType.TYPE2 -> R.string.wspr_type2
-                        MessageType.TYPE3 -> R.string.wspr_type3
-                        else -> R.string.wspr_type_auto
-                    }) }
-                    Choice(typeLabels[s.type.ordinal], typeLabels) { label -> update(s.copy(type = MessageType.entries[typeLabels.indexOf(label)])) }
-                    OutlinedTextField(s.call, { update(s.copy(call = it.uppercase(Locale.ROOT).take(16))) }, label = { Text(ui(R.string.wspr_callsign)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if (s.type != MessageType.TYPE2) {
-                        OutlinedTextField(
-                            value = if (s.type == MessageType.TYPE1) s.grid.take(4) else s.grid,
-                            onValueChange = { v ->
-                                val g = formatGrid(v).take(if (s.type == MessageType.TYPE1) 4 else 6)
-                                update(s.copy(grid = if (s.type == MessageType.TYPE1 && g == s.grid.take(4)) s.grid else g))
-                            },
-                            label = { Text(ui(if (s.type == MessageType.TYPE1) R.string.wspr_grid4 else R.string.wspr_grid6)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            trailingIcon = {
-                                IconButton(onClick = {
-                                    if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
-                                    else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                }, enabled = !audio.active, modifier = Modifier.semantics { contentDescription = ui(R.string.wspr_get_locator) }) {
-                                    val tint = if (audio.active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary
-                                    Canvas(Modifier.size(24.dp)) {
-                                        val r = size.minDimension / 2f
-                                        val w = 2.dp.toPx()
-                                        drawCircle(tint, radius = r * 0.63f, style = Stroke(w))
-                                        drawCircle(tint, radius = r * 0.16f)
-                                        for (d in listOf(Offset(1f, 0f), Offset(-1f, 0f), Offset(0f, 1f), Offset(0f, -1f))) {
-                                            drawLine(tint, center + d * (r * 0.65f), center + d * (r * 0.95f), strokeWidth = w)
+                HorizontalDivider()
+                when(page) {
+                    0 -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) { Switch(s.repeat, { update(s.copy(repeat = it)) }, enabled = !audio.active); Spacer(Modifier.width(10.dp)); Text(ui(R.string.wspr_repeat)) }
+                        run {
+                            Text(ui(R.string.wspr_probability, s.txProbability))
+                            Slider(s.txProbability.toFloat(), { update(s.copy(txProbability = it.toInt().coerceIn(1,100))) }, valueRange = 1f..100f, enabled = s.repeat && !audio.active)
+                        }
+                        TxReportTable(reports, ui)
+                        Text(ui(R.string.wspr_message_type))
+                        val typeLabels = MessageType.entries.map { type -> ui(when (type) {
+                            MessageType.TYPE1 -> R.string.wspr_type1
+                            MessageType.TYPE2 -> R.string.wspr_type2
+                            MessageType.TYPE3 -> R.string.wspr_type3
+                            else -> R.string.wspr_type_auto
+                        }) }
+                        Choice(typeLabels[s.type.ordinal], typeLabels) { label -> update(s.copy(type = MessageType.entries[typeLabels.indexOf(label)])) }
+                        OutlinedTextField(s.call, { update(s.copy(call = it.uppercase(Locale.ROOT).take(16))) }, label = { Text(ui(R.string.wspr_callsign)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        if (s.type != MessageType.TYPE2) {
+                            OutlinedTextField(
+                                value = if (s.type == MessageType.TYPE1) s.grid.take(4) else s.grid,
+                                onValueChange = { v ->
+                                    val g = formatGrid(v).take(if (s.type == MessageType.TYPE1) 4 else 6)
+                                    update(s.copy(grid = if (s.type == MessageType.TYPE1 && g == s.grid.take(4)) s.grid else g))
+                                },
+                                label = { Text(ui(if (s.type == MessageType.TYPE1) R.string.wspr_grid4 else R.string.wspr_grid6)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                trailingIcon = {
+                                    IconButton(onClick = {
+                                        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
+                                        else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }, enabled = !audio.active, modifier = Modifier.semantics { contentDescription = ui(R.string.wspr_get_locator) }) {
+                                        val tint = if (audio.active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary
+                                        Canvas(Modifier.size(24.dp)) {
+                                            val r = size.minDimension / 2f
+                                            val w = 2.dp.toPx()
+                                            drawCircle(tint, radius = r * 0.63f, style = Stroke(w))
+                                            drawCircle(tint, radius = r * 0.16f)
+                                            for (d in listOf(Offset(1f, 0f), Offset(-1f, 0f), Offset(0f, 1f), Offset(0f, -1f))) {
+                                                drawLine(tint, center + d * (r * 0.65f), center + d * (r * 0.95f), strokeWidth = w)
+                                            }
                                         }
                                     }
                                 }
+                            )
+                            gpsStatus?.let { Text(it(ui), style = MaterialTheme.typography.bodySmall) }
+                        }
+                        Text(ui(R.string.wspr_power))
+                        val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
+                        Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels) { update(s.copy(power = Station.powers[powerLabels.indexOf(it)])) }
+                        OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text(ui(R.string.wspr_frequency)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Text(ui(R.string.wspr_audio_level, s.level))
+                        Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
+                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(ui(R.string.wspr_preview)); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(ui.status(it), color = MaterialTheme.colorScheme.error) } } }
+                        if (encoded.isNotEmpty()) {
+                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                                Text(ui(R.string.wspr_symbols))
+                                encoded.forEach { result -> result.fold(onSuccess = { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }, onFailure = { Text(ui(R.string.wspr_encoding_failed, it.message ?: ui(R.string.wspr_unknown_error)), color = MaterialTheme.colorScheme.error) }) }
+                                Text(ui(R.string.wspr_fsk_info))
+                            } }
+                        }
+                        if(s.type == MessageType.TYPE3) Text(ui(R.string.wspr_hash_hint))
+                        Text(ui(R.string.wspr_tx_hint))
+                    }
+                    1 -> {
+                        Text(ui(R.string.wspr_receiver), style = MaterialTheme.typography.titleLarge)
+                        Text(ui(R.string.wspr_input, if (s.input.isEmpty()) ui(R.string.wspr_android_default) else audio.selectedLabel(s.input, audio.inputs)))
+                        if (!micGranted) TextButton(onClick = { rxPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
+                            Text(ui(R.string.rx_allow_mic))
+                        }
+                        Text(ui.status(rx.status) + if (rx.route.isNotEmpty()) " · ${rx.route}" else "")
+                        Text(ui(R.string.wspr_rms, rx.level))
+                        LinearProgressIndicator(progress = { ((rx.level + 80f) / 80f).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
+                        Waterfall(rx.rows, if (rx.rows.isEmpty()) s.frequency.toIntOrNull()?.coerceIn(200,3000) ?: 1500 else rx.center)
+                        Text(ui(R.string.wspr_waterfall_info))
+                        if (rx.decoding) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()); Text(ui(R.string.wspr_rx_decoding)) }
+                        if (rx.decodeError) Text(ui(R.string.wspr_rx_decode_error), color = MaterialTheme.colorScheme.error)
+                        rx.lastDecodedSlot?.let { Text(ui(R.string.wspr_rx_count, fmt.format(Instant.ofEpochMilli(it)), rx.lastDecodedCount)) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(ui(R.string.wspr_rx_spots), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { rx.clearSpots() }, enabled = rx.spots.isNotEmpty()) { Text(ui(R.string.wspr_rx_clear)) }
+                        }
+                        Text(ui(R.string.wspr_rx_info), style = MaterialTheme.typography.bodySmall)
+                        if (rx.spots.isEmpty()) Text(ui(R.string.wspr_rx_none))
+                        else Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rx.spots.forEachIndexed { index, spot ->
+                                if (index != 0) HorizontalDivider()
+                                Text(listOf(spot.call, spot.grid, "${spot.dbm} dBm").filter { it.isNotEmpty() }.joinToString("  "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(if (spot.quality.isFinite()) ui(R.string.wspr_rx_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt, spot.quality * 100) else ui(R.string.wspr_rx_native_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt), style = MaterialTheme.typography.bodySmall)
+                                spot.snrDb?.let { Text(ui(R.string.wspr_rx_snr, it), style = MaterialTheme.typography.bodySmall) }
                             }
-                        )
-                        gpsStatus?.let { Text(it(ui), style = MaterialTheme.typography.bodySmall) }
-                    }
-                    Text(ui(R.string.wspr_power))
-                    val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
-                    Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels) { update(s.copy(power = Station.powers[powerLabels.indexOf(it)])) }
-                    OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text(ui(R.string.wspr_frequency)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text(ui(R.string.wspr_audio_level, s.level))
-                    Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
-                    Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(ui(R.string.wspr_preview)); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(ui.status(it), color = MaterialTheme.colorScheme.error) } } }
-                    if (encoded.isNotEmpty()) {
-                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
-                            Text(ui(R.string.wspr_symbols))
-                            encoded.forEach { result -> result.fold(onSuccess = { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }, onFailure = { Text(ui(R.string.wspr_encoding_failed, it.message ?: ui(R.string.wspr_unknown_error)), color = MaterialTheme.colorScheme.error) }) }
-                            Text(ui(R.string.wspr_fsk_info))
                         } }
+                        Text(ui(R.string.wspr_rx_hash_info), style = MaterialTheme.typography.bodySmall)
                     }
-                    if(s.type == MessageType.TYPE3) Text(ui(R.string.wspr_hash_hint))
-                    Text(ui(R.string.wspr_tx_hint))
-                }
-                1 -> {
-                    Text(ui(R.string.wspr_receiver), style = MaterialTheme.typography.titleLarge)
-                    Text(ui(R.string.wspr_input, if (s.input.isEmpty()) ui(R.string.wspr_android_default) else audio.selectedLabel(s.input, audio.inputs)))
-                    if (!micGranted) TextButton(onClick = { rxPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
-                        Text(ui(R.string.rx_allow_mic))
-                    }
-                    Text(ui.status(rx.status) + if (rx.route.isNotEmpty()) " · ${rx.route}" else "")
-                    Text(ui(R.string.wspr_rms, rx.level))
-                    LinearProgressIndicator(progress = { ((rx.level + 80f) / 80f).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
-                    Waterfall(rx.rows, if (rx.rows.isEmpty()) s.frequency.toIntOrNull()?.coerceIn(200,3000) ?: 1500 else rx.center)
-                    Text(ui(R.string.wspr_waterfall_info))
-                    if (rx.decoding) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()); Text(ui(R.string.wspr_rx_decoding)) }
-                    if (rx.decodeError) Text(ui(R.string.wspr_rx_decode_error), color = MaterialTheme.colorScheme.error)
-                    rx.lastDecodedSlot?.let { Text(ui(R.string.wspr_rx_count, fmt.format(Instant.ofEpochMilli(it)), rx.lastDecodedCount)) }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(ui(R.string.wspr_rx_spots), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { rx.clearSpots() }, enabled = rx.spots.isNotEmpty()) { Text(ui(R.string.wspr_rx_clear)) }
-                    }
-                    Text(ui(R.string.wspr_rx_info), style = MaterialTheme.typography.bodySmall)
-                    if (rx.spots.isEmpty()) Text(ui(R.string.wspr_rx_none))
-                    else Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rx.spots.forEachIndexed { index, spot ->
-                            if (index != 0) HorizontalDivider()
-                            Text(listOf(spot.call, spot.grid, "${spot.dbm} dBm").filter { it.isNotEmpty() }.joinToString("  "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                            Text(if (spot.quality.isFinite()) ui(R.string.wspr_rx_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt, spot.quality * 100) else ui(R.string.wspr_rx_native_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt), style = MaterialTheme.typography.bodySmall)
-                            spot.snrDb?.let { Text(ui(R.string.wspr_rx_snr, it), style = MaterialTheme.typography.bodySmall) }
+                    2 -> {
+                        Text(ui(R.string.wspr_language), style = MaterialTheme.typography.titleLarge)
+                        val languages = listOf(ui(R.string.wspr_system_language), "Deutsch", "English", "Français")
+                        Choice(languages[languageCodes.indexOf(language)], languages) { label ->
+                            language = languageCodes[languages.indexOf(label)]
+                            languagePrefs.edit().putString("language", language).apply()
                         }
-                    } }
-                    Text(ui(R.string.wspr_rx_hash_info), style = MaterialTheme.typography.bodySmall)
-                }
-                2 -> {
-                    Text(ui(R.string.wspr_language), style = MaterialTheme.typography.titleLarge)
-                    val languages = listOf(ui(R.string.wspr_system_language), "Deutsch", "English", "Français")
-                    Choice(languages[languageCodes.indexOf(language)], languages) { label ->
-                        language = languageCodes[languages.indexOf(label)]
-                        languagePrefs.edit().putString("language", language).apply()
-                    }
-                    HorizontalDivider()
-                    Text("USB CAT", style = MaterialTheme.typography.titleLarge)
-                    Choice(cat.radio.label, CatRadio.entries.map { it.label }) { label ->
-                        val model = CatRadio.entries.first { it.label == label }
-                        cat.select(model, model.baud)
-                    }
-                    if (cat.radio == CatRadio.FTX1) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
-                            Spacer(Modifier.width(10.dp))
-                            Text(ui(R.string.ptt_enable))
+                        HorizontalDivider()
+                        Text("USB CAT", style = MaterialTheme.typography.titleLarge)
+                        Choice(cat.radio.label, CatRadio.entries.map { it.label }) { label ->
+                            val model = CatRadio.entries.first { it.label == label }
+                            cat.select(model, model.baud)
                         }
+                        if (cat.radio == CatRadio.FTX1) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
+                                Spacer(Modifier.width(10.dp))
+                                Text(ui(R.string.ptt_enable))
+                            }
+                        }
+                        val rates = if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
+                            else listOf(4800, 9600, 19200, 38400, 115200)
+                        Choice("${cat.baud} Bd", rates.map { "$it Bd" }) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
+                        Button(onClick = { if (cat.active) cat.stop() else cat.connect() }) {
+                            Text(ui(if (cat.active) R.string.cat_disconnect else R.string.cat_connect))
+                        }
+                        Text(ui(R.string.dial_choose))
+                        val bands = Dial.forRadio(cat.radio)
+                        val current = bands.firstOrNull { it.hz == cat.frequency }
+                        val prompt = if (cat.active) R.string.dial_choose else R.string.dial_connect
+                        Choice(current?.label ?: ui(prompt), bands.map { it.label },
+                            enabled = cat.frequency != null && !audio.active && !cat.tuning && !cat.releaseWarning) { label ->
+                            if (!audio.active) {
+                                rx.stop()
+                                cat.tune(bands.first { it.label == label })
+                            }
+                        }
+                        if (cat.tuning) Text(ui(R.string.dial_tuning))
+                        if (cat.tuneFailed) Text(ui(R.string.dial_failed), color = MaterialTheme.colorScheme.error)
+                        Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
+                        Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
+                        Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
+                        Text(ui.status(audio.status)); Text(ui(R.string.wspr_saved)); Text(ui(R.string.wspr_no_upload))
                     }
-                    val rates = if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
-                        else listOf(4800, 9600, 19200, 38400, 115200)
-                    Choice("${cat.baud} Bd", rates.map { "$it Bd" }) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
-                    Button(onClick = { if (cat.active) cat.stop() else cat.connect() }) {
-                        Text(ui(if (cat.active) R.string.cat_disconnect else R.string.cat_connect))
-                    }
-                    Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
-                    Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
-                    Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
-                    Text(ui.status(audio.status)); Text(ui(R.string.wspr_saved)); Text(ui(R.string.wspr_no_upload))
                 }
             }
         }
@@ -296,7 +320,7 @@ class MainActivity : ComponentActivity() {
     Text(ui(R.string.tx_reports_title), style = MaterialTheme.typography.titleMedium)
     if (reports.slots.isEmpty()) Text(ui(R.string.tx_reports_idle))
     for (slot in reports.slots) {
-        Text("${reportTime(slot.utc)} · ${slot.call}", style = MaterialTheme.typography.labelLarge)
+        Text("${reportTime(slot.utc)} · ${slot.call} · ${slot.band?.label ?: ui(R.string.report_all_bands)}", style = MaterialTheme.typography.labelLarge)
         if (slot.spots.isNotEmpty()) {
             Column(Modifier.horizontalScroll(rememberScrollState())) {
                 ReportRow(listOf(ui(R.string.tx_reporter), "Grid", "MHz", "dB", "km"))

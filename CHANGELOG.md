@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+- Move the shared CAT band selector to Settings. Swipe or tap to navigate between pages; the selected tab has a contrasting indicator and bold label.
+- Filter remote TX reports by the band at transmission start, including delayed lookups.
+
 ## 0.1.0
 - Add manual WSPR dial-frequency selection to both TX and RX, simplex CAT tuning and frequency readback for all three radio profiles.
 

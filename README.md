@@ -1,6 +1,6 @@
 # WSPR for Android
 
-Version 0.1.0 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.1.1 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Install the test APK
 
@@ -16,7 +16,7 @@ Android requires compatible signing keys for an in-place update. Uninstalling th
 
 ## Manual WSPR band selection (0.1.0)
 
-Connect USB CAT in Settings and select a band on the TX or RX tab. Both controls share the live VFO readback. Selecting a frequency explicitly configures simplex (Yaesu MAIN, Kenwood VFO A, Xiegu active VFO). The app checks the dial frequency returned by the radio. Keep USB or data USB selected and disable any RIT/XIT offsets for operation on the displayed dial. Tuning is available while TX is disarmed. The receive capture restarts after tuning to avoid mixing two bands in one decode.
+Swipe horizontally or tap the highlighted navigation bar to switch between TX, RX and Settings. In Settings, connect USB CAT and choose the common RX/TX band below the connection button. The TX and RX pages display the live VFO frequency. Selecting a frequency explicitly configures simplex (Yaesu MAIN, Kenwood VFO A, Xiegu active VFO). The app checks the dial frequency returned by the radio. Keep USB or data USB selected and disable any RIT/XIT offsets for operation on the displayed dial. Tuning is available while TX is disarmed. The receive capture restarts after tuning to avoid mixing two bands in one decode.
 
 For example, on 2 m select **144.489000 MHz**. With the lowest audio tone at 1500 Hz the nominal first RF tone is 144.490500 MHz. Frequency changes are manual. The preset list goes from 160 m to 6 m for all three profiles, with 2 m and 70 cm also available on FTX-1.
 
@@ -24,7 +24,7 @@ For example, on 2 m select **144.489000 MHz**. With the lowest audio tone at 150
 
 Grant microphone access once. The receiver runs across the TX, RX and Settings tabs while the app is in the foreground. Waiting for TX and skipped slots remain available for RX. Playback pauses capture and it resumes after the WSPR transmission, STOP or a test tone. A complete preceding waveform remains eligible for decoding at an RX/TX transition.
 
-The TX tab shows remote reception reports from WSPRnet via the public HTTPS interface at db1.wspr.live. After each completed WSPR transmission it sends the transmitting callsign and UTC slot time, retries at approximately 1, 3, 6 and 10 minutes, and keeps the most recent 20 transmissions in memory. Partial transmissions and test tones do not initiate queries. No reception reports or audio are uploaded. Results can arrive late; a missing report does not prove that the signal was unheard.
+The TX tab shows remote reception reports from WSPRnet via the public HTTPS interface at db1.wspr.live. After each completed WSPR transmission it sends the transmitting callsign, UTC slot time and band recorded at transmission start (all bands if the CAT frequency was unavailable or unrecognised), retries at approximately 1, 3, 6 and 10 minutes, and keeps the most recent 20 transmissions in memory. Partial transmissions and test tones do not initiate queries. No reception reports or audio are uploaded. Results can arrive late; a missing report does not prove that the signal was unheard.
 
 ## USB CAT frequency monitor (0.0.12)
 
