@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.0.15
+- Automatically receive in the foreground between actual WSPR transmissions, including skipped and armed slots. Keep local RX decodes separate from remote TX reports.
+- Query WSPRnet data via wspr.live by completed UTC slot and transmitter callsign, retry for about ten minutes and list reporters on the TX tab.
+- FTX-1 CAT keying and modulation confirmed on hardware by the operator.
+
 ## 0.0.14
 - Add optional FTX-1 CAT PTT for scheduled WSPR transmissions. FTX-1 frequency readout and USB audio confirmed on hardware; PTT hardware validation pending.
 

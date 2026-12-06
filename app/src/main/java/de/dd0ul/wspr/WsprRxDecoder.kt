@@ -37,6 +37,14 @@ object WsprRxDecoder {
         private val c = cos(-2 * PI * center / 48000); private val s = sin(-2 * PI * center / 48000)
         private val ringRe = DoubleArray(2 * TAPS); private val ringIm = DoubleArray(2 * TAPS)
         private var ring = 0; private var count = 0
+        // A TX pre-roll can stop capture just before the next UTC boundary.
+        // Keep a slot with 118 seconds of valid input; its WSPR waveform has already ended.
+        fun finishBeforeTx() {
+            if (first in 0..RxTiming.MAX_MISSING_INITIAL_SAMPLES && last >= SLOT - 2 * RATE) {
+                onSlot(slot * 120000, re.copyOf(), im.copyOf())
+                first = -1
+            }
+        }
         fun feed(pcm: ShortArray, firstSampleMillis: Long) {
             if (sampleIndex == 0L) origin = firstSampleMillis
             for (v in pcm) {

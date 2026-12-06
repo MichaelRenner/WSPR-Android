@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.0.14 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.0.15 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -93,4 +93,12 @@
     <string name="cat_disconnect">CAT trennen</string>
     <string name="ptt_enable">CAT-PTT für WSPR (FTX-1)</string>
     <string name="ptt_unconfirmed">Empfang unbestätigt. TX-Anzeige am FTX-1 prüfen.</string>
+    <string name="rx_allow_mic">Mikrofon freigeben</string>
+    <string name="tx_reports_title">TX-Empfangsberichte · WSPRnet via wspr.live</string>
+    <string name="tx_reports_idle">Nach einer vollständigen Aussendung erscheinen hier die Empfangsberichte.</string>
+    <string name="tx_reporter">Reporter</string>
+    <string name="tx_reports_wait">Warte auf Empfangsberichte…</string>
+    <string name="tx_reports_empty">Im Abfragezeitraum keine Meldungen.</string>
+    <string name="tx_reports_error">Abfrage fehlgeschlagen.</string>
+    <string name="tx_reports_retry">Abfrage fehlgeschlagen. Neuer Versuch folgt.</string>
 </resources>

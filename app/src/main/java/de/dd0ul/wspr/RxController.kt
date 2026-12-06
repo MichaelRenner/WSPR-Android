@@ -25,6 +25,8 @@ class RxController(context: Context) {
     var lastDecodedCount by mutableIntStateOf(0); private set
     var decodeError by mutableStateOf(false); private set
     @Volatile private var generation = 0L
+    @Volatile private var decodeGeneration = 0L
+    @Volatile private var finishForTx = -1L
     private var record: AudioRecord? = null
     var active by mutableStateOf(false); private set
     var firstEligibleSlotMillis by mutableStateOf<Long?>(null); private set
@@ -52,14 +54,14 @@ class RxController(context: Context) {
     }
     fun clearSpots() { spots = emptyList() }
     private fun queueDecode(token: Long, slot: Long, hz: Int, re: FloatArray, im: FloatArray) {
-        if (generation != token || !decoderBusy.compareAndSet(false, true)) return
-        handler.post { if (generation == token) { decoding = true; decodeError = false } }
+        if (decodeGeneration != token || !decoderBusy.compareAndSet(false, true)) return
+        handler.post { if (decodeGeneration == token) { decoding = true; decodeError = false } }
         try {
             decoderWorker.execute {
                 try {
-                    val found = WsprNative.decode(nativeExecutable, nativeCache, slot, hz, re, im) { generation != token }
+                    val found = WsprNative.decode(nativeExecutable, nativeCache, slot, hz, re, im) { decodeGeneration != token }
                     handler.post {
-                        if (generation == token) {
+                        if (decodeGeneration == token) {
                             learnCalls(found)
                             // Also resolve earlier unknown spots (or mark a newly discovered collision).
                             spots = (found + spots).take(100).map(::resolveCall)
@@ -69,14 +71,14 @@ class RxController(context: Context) {
                     }
                 } catch (e: Exception) {
                     android.util.Log.w("WsprRx", "Decode failed", e)
-                    handler.post { if (generation == token) { decodeError = true; decoding = false } }
+                    handler.post { if (decodeGeneration == token) { decodeError = true; decoding = false } }
                 } finally { decoderBusy.set(false) }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) { decoderBusy.set(false) }
     }
     @SuppressLint("MissingPermission")
     fun start(key: String, frequency: Int, audio: AudioController) {
-        stop(); audio.stop()
+        if (active || audio.playing) return
         center = frequency.coerceIn(200, 3000); rows = emptyList(); level = -160f; lastDecodedSlot = null; lastDecodedCount = 0; decodeError = false
         val device = if (key.isEmpty()) null else manager.getDevices(AudioManager.GET_DEVICES_INPUTS).singleOrNull { audio.key(it) == key }
         if (key.isNotEmpty() && device == null) { status = "Selected input unavailable / ambiguous"; return }
@@ -89,11 +91,11 @@ class RxController(context: Context) {
             check(r.state == AudioRecord.STATE_INITIALIZED) { "Audio input initialization failed" }
             if (device != null) check(r.setPreferredDevice(device)) { "Android rejected selected input" }
             r.startRecording(); check(r.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-            active = true; status = "Checking input route"; val token = generation; val expected = device?.id; val hz = center
+            active = true; status = "Checking input route"; val token = generation; val decodeToken = decodeGeneration; val expected = device?.id; val hz = center
             worker.execute {
                 try {
                     val samples = ShortArray(RxSpectrum.SIZE); var confirmed: Int? = null
-                    val capture = WsprRxDecoder.Capture(hz) { slot, re, im -> queueDecode(token, slot, hz, re, im) }
+                    val capture = WsprRxDecoder.Capture(hz) { slot, re, im -> queueDecode(decodeToken, slot, hz, re, im) }
                     var firstBlock = true
                     var originMillis = 0L
                     while (generation == token) {
@@ -127,13 +129,25 @@ class RxController(context: Context) {
                             level = rms; route = name; status = "Receiving"
                         } }
                     }
+                    if (finishForTx == token) capture.finishBeforeTx()
                 } catch (e: Exception) { handler.post { if (generation == token) stop(e.message ?: "Capture failed") } }
                 finally { runCatching { r.release() } }
             }
         } catch (e: Exception) { val r = record; stop(e.message ?: "Capture failed"); runCatching { r?.release() } }
     }
+    fun suspendForPlayback() {
+        if (active) {
+            finishForTx = generation
+            stopCapture("TX")
+        }
+    }
     fun stop(message: String = "Idle") {
-        generation++; active = false; firstEligibleSlotMillis = null; decoding = false; status = message; route = ""
+        decodeGeneration++
+        decoding = false
+        stopCapture(message)
+    }
+    private fun stopCapture(message: String) {
+        generation++; active = false; firstEligibleSlotMillis = null; status = message; route = ""
         val r = record; record = null
         if (r != null) runCatching { r.stop() }
     }
