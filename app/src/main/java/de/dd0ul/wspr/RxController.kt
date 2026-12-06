@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Main-thread lifecycle; capture and FFT run on a single worker. */
 class RxController(context: Context) {
+    private val nativeExecutable = java.io.File(context.applicationInfo.nativeLibraryDir, "libwsprd.so")
+    private val nativeCache = context.cacheDir
     private val manager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -25,6 +27,7 @@ class RxController(context: Context) {
     @Volatile private var generation = 0L
     private var record: AudioRecord? = null
     var active by mutableStateOf(false); private set
+    var firstEligibleSlotMillis by mutableStateOf<Long?>(null); private set
     var status by mutableStateOf("Idle"); private set
     var rows by mutableStateOf<List<FloatArray>>(emptyList()); private set
     var level by mutableStateOf(-160f); private set
@@ -32,7 +35,7 @@ class RxController(context: Context) {
     var route by mutableStateOf(""); private set
     /** Learn known calls first; never resolve a known hash collision arbitrarily. */
     private fun learnCalls(newSpots: List<WsprRxDecoder.Spot>) {
-        val learned = newSpots.filter { it.hash == null }.groupBy { WsprRxDecoder.hash(it.call).toString() }
+        val learned = newSpots.filter { it.hash == null && !it.call.startsWith("<") }.groupBy { WsprRxDecoder.hash(it.call).toString() }
         if (learned.isNotEmpty()) {
             val editor = hashes.edit()
             for ((key, group) in learned) {
@@ -54,7 +57,7 @@ class RxController(context: Context) {
         try {
             decoderWorker.execute {
                 try {
-                    val found = WsprRxDecoder.decode(slot, hz, re, im) { generation != token }
+                    val found = WsprNative.decode(nativeExecutable, nativeCache, slot, hz, re, im) { generation != token }
                     handler.post {
                         if (generation == token) {
                             learnCalls(found)
@@ -117,7 +120,12 @@ class RxController(context: Context) {
                         }
                         capture.feed(samples, originMillis)
                         val line = RxSpectrum.spectrum(samples, hz); val rms = RxSpectrum.rms(samples); val name = audio.label(d)
-                        handler.post { if (generation == token) { rows = (rows + listOf(line)).takeLast(120); level = rms; route = name; status = "Receiving" } }
+                        val firstSlot = capture.firstEligibleSlotMillis
+                        handler.post { if (generation == token) {
+                            firstEligibleSlotMillis = firstSlot
+                            rows = (rows + listOf(line)).takeLast(RxSpectrum.HISTORY_ROWS)
+                            level = rms; route = name; status = "Receiving"
+                        } }
                     }
                 } catch (e: Exception) { handler.post { if (generation == token) stop(e.message ?: "Capture failed") } }
                 finally { runCatching { r.release() } }
@@ -125,7 +133,7 @@ class RxController(context: Context) {
         } catch (e: Exception) { val r = record; stop(e.message ?: "Capture failed"); runCatching { r?.release() } }
     }
     fun stop(message: String = "Idle") {
-        generation++; active = false; decoding = false; status = message; route = ""
+        generation++; active = false; firstEligibleSlotMillis = null; decoding = false; status = message; route = ""
         val r = record; record = null
         if (r != null) runCatching { r.stop() }
     }

@@ -16,5 +16,5 @@ fun main() {
     WsprRxChecks.partialSlot(); println("PASS: partial UTC slot skipped")
 }
 KOTLIN
-kotlinc app/src/main/java/de/dd0ul/wspr/WsprRxDecoder.kt app/src/test/java/de/dd0ul/wspr/WsprRxChecks.kt "$work/Main.kt" -include-runtime -d "$work/check.jar"
+kotlinc app/src/main/java/de/dd0ul/wspr/RxTiming.kt app/src/main/java/de/dd0ul/wspr/WsprRxDecoder.kt app/src/test/java/de/dd0ul/wspr/WsprRxChecks.kt "$work/Main.kt" -include-runtime -d "$work/check.jar"
 java -jar "$work/check.jar"

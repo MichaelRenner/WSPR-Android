@@ -2,7 +2,9 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "de.dd0ul.wspr"
     compileSdk = 35
-    defaultConfig { applicationId = "de.dd0ul.wspr"; minSdk = 29; targetSdk = 35; versionCode = 10; versionName = "0.0.7" }
+    defaultConfig { applicationId = "de.dd0ul.wspr"; minSdk = 29; targetSdk = 35; versionCode = 14; versionName = "0.0.11" }
+    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/wsprdJniLibs"))
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }

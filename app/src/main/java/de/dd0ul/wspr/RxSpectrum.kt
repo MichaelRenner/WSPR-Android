@@ -6,6 +6,8 @@ import kotlin.math.*
 object RxSpectrum {
     const val RATE = 48000
     const val SIZE = 32768
+    // Round up to cover a complete 120-second slot at one row per FFT block.
+    const val HISTORY_ROWS = (120 * RATE + SIZE - 1) / SIZE
     const val LOW = 1400
     const val HIGH = 1600
     const val BINS = 137

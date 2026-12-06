@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
     val rxPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio) else rx.stop("Microphone permission denied")
     }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
@@ -94,6 +95,21 @@ class MainActivity : ComponentActivity() {
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
         } } }
+        if (tab == 1 && rx.active) {
+            Surface(tonalElevation = 3.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val firstSlot = rx.firstEligibleSlotMillis
+                    if (firstSlot == null) {
+                        Text(ui(R.string.wspr_rx_sync), style = MaterialTheme.typography.bodyMedium)
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        val timing = RxTiming.progress(now.toEpochMilli(), firstSlot)
+                        Text(ui(if (timing.waiting) R.string.wspr_rx_countdown else R.string.wspr_rx_slot_progress, timing.seconds), style = MaterialTheme.typography.bodyMedium)
+                        LinearProgressIndicator(progress = { timing.fraction }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
         NavigationBar { listOf("TX", "RX", ui(R.string.wspr_settings)).forEachIndexed { i, label -> NavigationBarItem(selected = tab == i, onClick = { if (tab != i) { rx.stop(); audio.stop(); tab = i } }, icon = { Text(listOf("TX","RX","⚙")[i]) }, label = { Text(label) }) } } } }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
@@ -179,7 +195,6 @@ class MainActivity : ComponentActivity() {
                     LinearProgressIndicator(progress = { ((rx.level + 80f) / 80f).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
                     Waterfall(rx.rows, if (rx.rows.isEmpty()) s.frequency.toIntOrNull()?.coerceIn(200,3000) ?: 1500 else rx.center)
                     Text(ui(R.string.wspr_waterfall_info))
-                    if (rx.active && rx.lastDecodedSlot == null && !rx.decoding && !rx.decodeError) Text(ui(R.string.wspr_rx_wait))
                     if (rx.decoding) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()); Text(ui(R.string.wspr_rx_decoding)) }
                     if (rx.decodeError) Text(ui(R.string.wspr_rx_decode_error), color = MaterialTheme.colorScheme.error)
                     rx.lastDecodedSlot?.let { Text(ui(R.string.wspr_rx_count, fmt.format(Instant.ofEpochMilli(it)), rx.lastDecodedCount)) }
@@ -187,16 +202,16 @@ class MainActivity : ComponentActivity() {
                         Text(ui(R.string.wspr_rx_spots), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         TextButton(onClick = { rx.clearSpots() }, enabled = rx.spots.isNotEmpty()) { Text(ui(R.string.wspr_rx_clear)) }
                     }
+                    Text(ui(R.string.wspr_rx_info), style = MaterialTheme.typography.bodySmall)
                     if (rx.spots.isEmpty()) Text(ui(R.string.wspr_rx_none))
                     else Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         rx.spots.forEachIndexed { index, spot ->
                             if (index != 0) HorizontalDivider()
                             Text(listOf(spot.call, spot.grid, "${spot.dbm} dBm").filter { it.isNotEmpty() }.joinToString("  "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                            Text(ui(R.string.wspr_rx_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt, spot.quality * 100), style = MaterialTheme.typography.bodySmall)
+                            Text(if (spot.quality.isFinite()) ui(R.string.wspr_rx_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt, spot.quality * 100) else ui(R.string.wspr_rx_native_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt), style = MaterialTheme.typography.bodySmall)
                             spot.snrDb?.let { Text(ui(R.string.wspr_rx_snr, it), style = MaterialTheme.typography.bodySmall) }
                         }
                     } }
-                    Text(ui(R.string.wspr_rx_info), style = MaterialTheme.typography.bodySmall)
                     Text(ui(R.string.wspr_rx_hash_info), style = MaterialTheme.typography.bodySmall)
                 }
                 2 -> {
@@ -235,7 +250,7 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Waterfall(rows: List<FloatArray>, center: Int) {
     Canvas(Modifier.fillMaxWidth().height(260.dp)) {
         drawRect(Color(0xFF071525))
-        val h = size.height / 120f
+        val h = size.height / RxSpectrum.HISTORY_ROWS.toFloat()
         rows.asReversed().forEachIndexed { y, row ->
             val w = size.width / row.size
             row.forEachIndexed { x, db ->

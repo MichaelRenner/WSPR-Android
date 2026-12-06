@@ -31,6 +31,7 @@ object WsprRxDecoder {
     class Capture(private val center: Int, private val onSlot: (Long, FloatArray, FloatArray) -> Unit) {
         private val re = FloatArray(SLOT); private val im = FloatArray(SLOT)
         private var slot = Long.MIN_VALUE; private var last = -1; private var first = -1
+        var firstEligibleSlotMillis: Long? = null; private set
         private var sampleIndex = 0L; private var origin = 0L
         private var r = 1.0; private var q = 0.0
         private val c = cos(-2 * PI * center / 48000); private val s = sin(-2 * PI * center / 48000)
@@ -49,8 +50,9 @@ object WsprRxDecoder {
                     // Subtract the FIR group delay (four output samples).
                     val tick = origin * RATE / 1000 + sampleIndex / DECIMATION - 1 - (TAPS - 1) / 2 / DECIMATION
                     val t = Math.floorDiv(tick, SLOT.toLong()); val k = Math.floorMod(tick, SLOT.toLong()).toInt()
+                    if (firstEligibleSlotMillis == null) firstEligibleSlotMillis = RxTiming.firstEligibleSlot(t, k)
                     if (t != slot) {
-                        if (first <= 128 && last >= SLOT-2 && first >= 0) onSlot(slot*120000, re.copyOf(), im.copyOf())
+                        if (first <= RxTiming.MAX_MISSING_INITIAL_SAMPLES && last >= SLOT-2 && first >= 0) onSlot(slot*120000, re.copyOf(), im.copyOf())
                         re.fill(0f); im.fill(0f); first = k; slot = t
                     }
                     var sr = 0.0; var si = 0.0

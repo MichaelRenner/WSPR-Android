@@ -1,0 +1,3 @@
+[submodule "vendor/wsprd"]
+	path = vendor/wsprd
+	url = https://github.com/pavel-demin/wsprd.git

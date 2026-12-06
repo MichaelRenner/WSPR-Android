@@ -3,7 +3,7 @@
     <string name="wspr_settings">Settings</string>
     <string name="wspr_language">Language</string>
     <string name="wspr_system_language">System language</string>
-    <string name="wspr_version">v0.0.7 · WSPR TX / RX decoder (experimental)</string>
+    <string name="wspr_version">v0.0.11 · WSPR TX / RX</string>
     <string name="wspr_start_tx">START TX</string>
     <string name="wspr_stop">STOP</string>
     <string name="wspr_test_tone">Test tone</string>
@@ -36,7 +36,7 @@
     <string name="wspr_start_rx">START RX</string>
     <string name="wspr_stop_rx">STOP RX</string>
     <string name="wspr_rms">Input RMS: %1$.1f dBFS</string>
-    <string name="wspr_waterfall_info">48 kHz · FFT 32768 · 1.465 Hz/bin · newest row at top</string>
+    <string name="wspr_waterfall_info">48 kHz · FFT 32768 · 1.465 Hz/bin · newest row at top · history: 120 s</string>
     <string name="wspr_rx_wait">Wait for a complete two-minute UTC slot. A partial first slot is skipped.</string>
     <string name="wspr_rx_decoding">Decoding WSPR…</string>
     <string name="wspr_rx_decode_error">Decoding failed.</string>
@@ -44,9 +44,10 @@
     <string name="wspr_rx_spots">Decoded messages</string>
     <string name="wspr_rx_clear">Clear list</string>
     <string name="wspr_rx_none">No messages decoded yet.</string>
+    <string name="wspr_rx_native_detail">%1$s · %2$.1f Hz · DT %3$+.2f s</string>
     <string name="wspr_rx_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · Sync %4$.0f%%</string>
-    <string name="wspr_rx_info">Experimental decoder. Audio frequency, DT and SNR are estimates. Sync is not SNR. No drift correction or uploads.</string>
-    <string name="wspr_rx_hash_info">Angle brackets indicate a hashed callsign; # means unknown or ambiguous. Learned calls are stored locally.</string>
+    <string name="wspr_rx_info">Native decoder: wsprd · SNR reference bandwidth: 2500 Hz</string>
+    <string name="wspr_rx_hash_info">Angle brackets indicate a hashed callsign. Hash resolution across slots is not supported yet. No uploads.</string>
     <string name="wspr_interfaces">Audio interfaces</string>
     <string name="wspr_output_tx">Output (TX)</string>
     <string name="wspr_input_rx">Input (RX)</string>
@@ -75,5 +76,8 @@
     <string name="wspr_waiting_tx">Waiting for next TX slot</string>
     <string name="wspr_tx_complete">TX complete</string>
     <string name="wspr_failed_check">Check failed.</string>
-    <string name="wspr_rx_snr">SNR ≈ %1$.0f dB (2500 Hz)</string>
+    <string name="wspr_rx_snr">SNR: %1$+.0f dB</string>
+    <string name="wspr_rx_sync">Synchronizing RX to UTC…</string>
+    <string name="wspr_rx_countdown">Next complete RX slot in %1$d s</string>
+    <string name="wspr_rx_slot_progress">RX slot: %1$d / 120 s</string>
 </resources>

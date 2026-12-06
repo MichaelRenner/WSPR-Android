@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          submodules: recursive
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -24,21 +26,41 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
+      - name: Build native wsprd for Linux and Android
+        run: bash tools/build-wsprd.sh
+
       - name: Run unit tests
+        env:
+          WSPRD_HOST: ${{ github.workspace }}/build/wsprd-host/wsprd
+          WSPR_FIXTURE: ${{ github.workspace }}/build/wsprd-host/wspr_fixture
         run: gradle testDebugUnitTest
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: WSPR-Android-test-reports
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
 
       - name: Build APK
         run: gradle assembleDebug
 
+      - name: Check packaged native executables
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+            unzip -l app/build/outputs/apk/debug/app-debug.apk | grep "lib/$abi/libwsprd.so"
+          done
+
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: WSPR-Android-debug
           path: app/build/outputs/apk/debug/app-debug.apk

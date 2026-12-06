@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.0.7 · WSPR TX / RX-Decoder (experimentell)</string>
+    <string name="wspr_version">v0.0.11 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -36,7 +36,7 @@
     <string name="wspr_start_rx">RX STARTEN</string>
     <string name="wspr_stop_rx">RX STOPPEN</string>
     <string name="wspr_rms">Eingang RMS: %1$.1f dBFS</string>
-    <string name="wspr_waterfall_info">48 kHz · FFT 32768 · 1,465 Hz/Bin · neueste Zeile oben</string>
+    <string name="wspr_waterfall_info">48 kHz · FFT 32768 · 1,465 Hz/Bin · neueste Zeile oben · Verlauf: 120 s</string>
     <string name="wspr_rx_wait">Ein vollständiges zweiminütiges UTC-Zeitfenster abwarten. Ein unvollständiges erstes Zeitfenster wird übersprungen.</string>
     <string name="wspr_rx_decoding">WSPR wird dekodiert…</string>
     <string name="wspr_rx_decode_error">Dekodierung fehlgeschlagen.</string>
@@ -44,9 +44,10 @@
     <string name="wspr_rx_spots">Dekodierte Nachrichten</string>
     <string name="wspr_rx_clear">Liste leeren</string>
     <string name="wspr_rx_none">Noch keine Nachrichten dekodiert.</string>
+    <string name="wspr_rx_native_detail">%1$s · %2$.1f Hz · DT %3$+.2f s</string>
     <string name="wspr_rx_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · Sync %4$.0f%%</string>
-    <string name="wspr_rx_info">Experimenteller Decoder. Audiofrequenz, DT und SNR sind Näherungswerte. Sync ist kein SNR. Keine Driftkorrektur oder Uploads.</string>
-    <string name="wspr_rx_hash_info">Spitze Klammern kennzeichnen ein gehashtes Rufzeichen; # bedeutet unbekannt oder mehrdeutig. Gelernte Rufzeichen werden lokal gespeichert.</string>
+    <string name="wspr_rx_info">Nativer Decoder: wsprd · SNR-Referenzbandbreite: 2500 Hz</string>
+    <string name="wspr_rx_hash_info">Spitze Klammern kennzeichnen ein gehashtes Rufzeichen. Die Auflösung über mehrere Zeitfenster wird noch nicht unterstützt. Keine Uploads.</string>
     <string name="wspr_interfaces">Audioschnittstellen</string>
     <string name="wspr_output_tx">Ausgang (TX)</string>
     <string name="wspr_input_rx">Eingang (RX)</string>
@@ -75,5 +76,8 @@
     <string name="wspr_waiting_tx">Warte auf nächstes TX-Zeitfenster</string>
     <string name="wspr_tx_complete">Sendung abgeschlossen</string>
     <string name="wspr_failed_check">Prüfung fehlgeschlagen.</string>
-    <string name="wspr_rx_snr">SNR ≈ %1$.0f dB (2500 Hz)</string>
+    <string name="wspr_rx_snr">SNR: %1$+.0f dB</string>
+    <string name="wspr_rx_sync">RX wird mit UTC synchronisiert…</string>
+    <string name="wspr_rx_countdown">Nächstes vollständiges RX-Fenster in %1$d s</string>
+    <string name="wspr_rx_slot_progress">RX-Fenster: %1$d / 120 s</string>
 </resources>
