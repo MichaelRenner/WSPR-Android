@@ -4,7 +4,8 @@
 - Handle normal orientation and screen-size changes without recreating the activity; save selected tab across other recreation. Keep existing stop-on-pause and route safety policy.
 - Retain 176 FFT rows (120.15 s), preserving FFT resolution and waterfall size.
 - Show a UTC-aligned countdown to the first eligible receive slot and progress during each 120-second slot, localized in English, German and French. The native decoder is unchanged.
-- Add unit tests for slot timing and waterfall duration. Android build and device rotation validation pending.
+- Add unit tests for slot timing and waterfall duration. Android build validation pending.
+- Device test passed: RX continued when the phone was rotated (2026-12-06).
 
 ## 0.0.10 (experimental)
 - Simplify RX results: signed SNR, audio frequency and DT; show wsprd and 2500 Hz reference bandwidth once above the list. Update all three languages and the displayed version.
