@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "de.dd0ul.wspr"
     compileSdk = 35
-    defaultConfig { applicationId = "de.dd0ul.wspr"; minSdk = 29; targetSdk = 35; versionCode = 14; versionName = "0.0.11" }
+    defaultConfig { applicationId = "de.dd0ul.wspr"; minSdk = 29; targetSdk = 35; versionCode = 15; versionName = "0.0.12" }
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/wsprdJniLibs"))
     packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { compose = true }
@@ -14,6 +14,7 @@ kotlin {
     }
 }
 dependencies {
+    implementation("com.github.mik3y:usb-serial-for-android:3.9.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")

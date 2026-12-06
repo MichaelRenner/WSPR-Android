@@ -1,0 +1,36 @@
+package de.dd0ul.wspr
+
+internal enum class CatRadio(val label: String, val baud: Int, val port: Int) {
+    FTX1("Yaesu FTX-1", 38400, 0),
+    X6100("Xiegu X6100", 19200, 1);
+
+    val query: ByteArray get() = when (this) {
+        FTX1 -> "FA;".toByteArray(Charsets.US_ASCII)
+        X6100 -> byteArrayOf(0xfe.toByte(), 0xfe.toByte(), 0xa4.toByte(), 0xe0.toByte(), 3, 0xfd.toByte())
+    }
+
+    // Only accept a complete reply to the frequency query. CI-V can echo requests.
+    fun frequency(data: ByteArray): Long? {
+        if (this == FTX1) {
+            return yaesuReply.findAll(data.toString(Charsets.US_ASCII)).lastOrNull()
+                ?.groupValues?.get(1)?.toLong()?.takeIf { it in 30000L..470000000L }
+        }
+        for (start in data.size - 11 downTo 0) {
+            fun octet(offset: Int) = data[start + offset].toInt() and 255
+            if (octet(0) != 254 || octet(1) != 254 || octet(2) != 224 ||
+                octet(3) != 164 || octet(4) != 3 || octet(10) != 253) continue
+            var hz = 0L
+            var valid = true
+            for (offset in 9 downTo 5) {
+                val hi = octet(offset) ushr 4
+                val lo = octet(offset) and 15
+                if (hi > 9 || lo > 9) { valid = false; break }
+                hz = hz * 100 + hi * 10 + lo
+            }
+            if (valid && hz > 0) return hz
+        }
+        return null
+    }
+
+    companion object { private val yaesuReply = Regex("FA([0-9]{9});") }
+}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.0.12
+- Add read-only USB CAT frequency monitoring for the Yaesu FTX-1 MAIN VFO and Xiegu X6100. Device validation pending.
+
 ## 0.0.11 (experimental)
 - Handle normal orientation and screen-size changes without recreating the activity; save selected tab across other recreation. Keep existing stop-on-pause and route safety policy.
 - Retain 176 FFT rows (120.15 s), preserving FFT resolution and waterfall size.
