@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CatRadioTest {
+    @Test fun kenwoodReadsCompleteOperatingStatus() {
+        val rig = CatRadio.TS480
+        assertEquals("IF;", rig.query.toString(Charsets.US_ASCII))
+        val response = "IF00014095600     +00000000002000000 ;"
+        assertEquals(14095600L, rig.frequency(("IF;" + response).toByteArray()))
+        assertNull(rig.frequency(response.dropLast(1).toByteArray()))
+        assertNull(rig.frequency(response.replace("095600", "09x600").toByteArray()))
+        assertNull(rig.frequency("FA00014095600;".toByteArray()))
+    }
+
     @Test fun yaesuReadsMain() {
         val rig = CatRadio.FTX1
         assertEquals("FA;", rig.query.toString(Charsets.US_ASCII))

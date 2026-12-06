@@ -234,7 +234,8 @@ class MainActivity : ComponentActivity() {
                         val model = CatRadio.entries.first { it.label == label }
                         cat.select(model, model.baud)
                     }
-                    val rates = listOf(4800, 9600, 19200, 38400, 115200)
+                    val rates = if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
+                        else listOf(4800, 9600, 19200, 38400, 115200)
                     Choice("${cat.baud} Bd", rates.map { "$it Bd" }) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
                     Button(onClick = { if (cat.active) cat.stop() else cat.connect() }) {
                         Text(ui(if (cat.active) R.string.cat_disconnect else R.string.cat_connect))
