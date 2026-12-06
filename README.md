@@ -1,8 +1,19 @@
 # WSPR for Android
 
-Version 0.0.11 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.12 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 For the experimental native decoder build, see [WSPRD-INTEGRATION.md](WSPRD-INTEGRATION.md). The older deployment and RX notes below describe 0.0.7 unless explicitly stated otherwise.
+
+## USB CAT frequency monitor (0.0.12)
+
+In Settings, select the radio and baud rate, connect a USB data cable and tap **Read VFO via USB**. Approve USB access, turn the dial and compare the displayed frequency in Hz. CAT remains visible on the TX and RX tabs. The app closes the port in the background. Reconnect manually after unplugging.
+
+| Radio | Connector and serial port | Defaults | Query |
+| --- | --- | --- | --- |
+| Yaesu FTX-1 | Side USB-C, Enhanced (CAT-1) | 38400 Bd, 8N1 | `FA;` reads MAIN |
+| Xiegu X6100 | DEV, CH342 SERIAL-B | 19200 Bd, 8N1, CI-V A4 | CI-V 03 reads current frequency |
+
+For the first FTX-1 test match the app baud rate to CAT-1 RATE and set one stop bit. With RX running, verify the waterfall continues while turning the dial. The audio interface remains separately selectable. This version only queries frequency; tuning and PTT remain manual.
 
 ## Implemented
 - TX, RX and Settings tabs; RX captures local audio and displays a live waterfall.
@@ -12,7 +23,7 @@ For the experimental native decoder build, see [WSPRD-INTEGRATION.md](WSPRD-INTE
 - Preliminary input checks and message previews. Callsign checks are not a complete protocol validator; some compound formats may require adjustment against WSJT-X.
 - Dynamic audio device selection with saved input/output preferences. RX uses the selected input and checks the actual route.
 - 48 kHz mono PCM sine test tone, 200–3000 Hz, maximum 30 seconds; actual route checked before unmuting and monitored during playback. Stop on disconnect, route change or activity pause. Android routing is best effort; transient fallback cannot be excluded. Start at low volume and keep transmitter inhibited during tests.
-- WSPR encoder for all three types, including 162-symbol preview and alternate message preview. Single-shot phase-continuous 48 kHz WSPR audio playback, scheduled at even UTC minute + 1 second using Android system time. A one-second silent pre-roll allows route confirmation before the signal; playback aborts if the route is confirmed too late. Device audio latency and system-clock errors can still shift the onset; verify with a reference receiver. Repeat and Auto alternation are supported. No CAT, PTT or WSPRnet upload.
+- WSPR encoder for all three types, including 162-symbol preview and alternate message preview. Single-shot phase-continuous 48 kHz WSPR audio playback, scheduled at even UTC minute + 1 second using Android system time. A one-second silent pre-roll allows route confirmation before the signal; playback aborts if the route is confirmed too late. Device audio latency and system-clock errors can still shift the onset; verify with a reference receiver. Repeat and Auto alternation are supported. No automatic PTT or WSPRnet upload.
 - Locator field crosshair uses recent cached fixes, Google fused location (balanced accuracy), then Android network and GNSS providers. Total timeout 60 s; fixes must have reported accuracy at most 1000 m and age at most 120 s. Approximate or precise permission is accepted, but approximate fixes may not meet the accuracy threshold. Accuracy and age are displayed. Google location services may use network access and process location data; locator calculation and persistence remain local. Manual entry remains available.
 - Adaptive launcher icon with full-bleed lattice radio tower artwork, spectrum and WSPR lettering.
 

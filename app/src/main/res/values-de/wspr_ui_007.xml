@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.0.11 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.0.12 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -30,7 +30,7 @@
     <string name="wspr_unknown_error">Unbekannter Fehler</string>
     <string name="wspr_fsk_info">4-FSK · 1,46484375 Hz Tonabstand · 110,592 s</string>
     <string name="wspr_hash_hint">Der Empfänger muss den Rufzeichen-Hash bereits kennen.</string>
-    <string name="wspr_tx_hint">TX zur geraden UTC-Minute + 1 s. Auto wechselt im Wiederholmodus nach abgeschlossenen Sendungen. Einzel-TX sendet die erste Nachricht. App im Vordergrund lassen. Kein CAT/PTT.</string>
+    <string name="wspr_tx_hint">TX zur geraden UTC-Minute + 1 s. Auto wechselt im Wiederholmodus nach abgeschlossenen Sendungen. Einzel-TX sendet die erste Nachricht. App im Vordergrund lassen. Manuelle PTT oder VOX.</string>
     <string name="wspr_receiver">Empfänger</string>
     <string name="wspr_input">Eingang: %1$s</string>
     <string name="wspr_start_rx">RX STARTEN</string>
@@ -52,7 +52,7 @@
     <string name="wspr_output_tx">Ausgang (TX)</string>
     <string name="wspr_input_rx">Eingang (RX)</string>
     <string name="wspr_saved">Stationseinstellungen werden automatisch auf diesem Gerät gespeichert.</string>
-    <string name="wspr_no_upload">Kein CAT, PTT oder WSPRnet-Upload.</string>
+    <string name="wspr_no_upload">Keine automatische PTT und kein WSPRnet-Upload.</string>
     <string name="wspr_android_default">Android-Standard</string>
     <string name="wspr_location_acquiring">Standort wird ermittelt…</string>
     <string name="wspr_location_result">%1$s · %2$.5f, %3$.5f · Genauigkeit %4$.0f m · Alter %5$d s</string>
@@ -80,4 +80,15 @@
     <string name="wspr_rx_sync">RX wird mit UTC synchronisiert…</string>
     <string name="wspr_rx_countdown">Nächstes vollständiges RX-Fenster in %1$d s</string>
     <string name="wspr_rx_slot_progress">RX-Fenster: %1$d / 120 s</string>
+    <string name="cat_idle">CAT getrennt</string>
+    <string name="cat_wait">Warte auf VFO-Frequenz…</string>
+    <string name="cat_missing">CAT-Port nicht gefunden. Modell, USB-Datenkabel und Buchse prüfen.</string>
+    <string name="cat_multiple">Mehrere passende Geräte. Nur ein Funkgerät anschliessen.</string>
+    <string name="cat_permission">Warte auf USB-Freigabe…</string>
+    <string name="cat_denied">USB-Zugriff abgelehnt</string>
+    <string name="cat_error">USB-Kommunikationsfehler</string>
+    <string name="cat_timeout">Keine Frequenzantwort. Port und Baudrate prüfen.</string>
+    <string name="cat_frequency">VFO · %1$,d Hz</string>
+    <string name="cat_connect">VFO über USB lesen</string>
+    <string name="cat_disconnect">CAT trennen</string>
 </resources>

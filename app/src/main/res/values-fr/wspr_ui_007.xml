@@ -3,7 +3,7 @@
     <string name="wspr_settings">Paramètres</string>
     <string name="wspr_language">Langue</string>
     <string name="wspr_system_language">Langue du système</string>
-    <string name="wspr_version">v0.0.11 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.0.12 · WSPR TX / RX</string>
     <string name="wspr_start_tx">DÉMARRER TX</string>
     <string name="wspr_stop">ARRÊTER</string>
     <string name="wspr_test_tone">Tonalité de test</string>
@@ -30,7 +30,7 @@
     <string name="wspr_unknown_error">Erreur inconnue</string>
     <string name="wspr_fsk_info">4-FSK · espacement de 1,46484375 Hz · 110,592 s</string>
     <string name="wspr_hash_hint">Le récepteur doit déjà connaître le hachage de l’indicatif.</string>
-    <string name="wspr_tx_hint">TX à chaque minute UTC paire + 1 s. Auto alterne après chaque émission terminée en mode répétition. Une émission unique envoie le premier message. Garder l’application au premier plan. Pas de CAT/PTT.</string>
+    <string name="wspr_tx_hint">TX à chaque minute UTC paire + 1 s. Auto alterne après chaque émission terminée en mode répétition. Une émission unique envoie le premier message. Garder l’application au premier plan. PTT manuelle ou VOX.</string>
     <string name="wspr_receiver">Récepteur</string>
     <string name="wspr_input">Entrée : %1$s</string>
     <string name="wspr_start_rx">DÉMARRER RX</string>
@@ -52,7 +52,7 @@
     <string name="wspr_output_tx">Sortie (TX)</string>
     <string name="wspr_input_rx">Entrée (RX)</string>
     <string name="wspr_saved">Les paramètres de la station sont enregistrés automatiquement sur cet appareil.</string>
-    <string name="wspr_no_upload">Pas de CAT, PTT ni d’envoi à WSPRnet.</string>
+    <string name="wspr_no_upload">Pas de PTT automatique ni d’envoi à WSPRnet.</string>
     <string name="wspr_android_default">Par défaut (Android)</string>
     <string name="wspr_location_acquiring">Recherche de la position…</string>
     <string name="wspr_location_result">%1$s · %2$.5f, %3$.5f · précision %4$.0f m · âge %5$d s</string>
@@ -80,4 +80,15 @@
     <string name="wspr_rx_sync">Synchronisation RX sur UTC…</string>
     <string name="wspr_rx_countdown">Prochain créneau RX complet dans %1$d s</string>
     <string name="wspr_rx_slot_progress">Créneau RX : %1$d / 120 s</string>
+    <string name="cat_idle">CAT déconnecté</string>
+    <string name="cat_wait">En attente de la fréquence VFO…</string>
+    <string name="cat_missing">Port CAT introuvable. Vérifier le modèle, le câble USB et le connecteur.</string>
+    <string name="cat_multiple">Plusieurs appareils compatibles. Connecter une seule radio.</string>
+    <string name="cat_permission">En attente de l’autorisation USB…</string>
+    <string name="cat_denied">Accès USB refusé</string>
+    <string name="cat_error">Erreur de communication USB</string>
+    <string name="cat_timeout">Aucune réponse. Vérifier le port et le débit.</string>
+    <string name="cat_frequency">VFO · %1$,d Hz</string>
+    <string name="cat_connect">Lire le VFO par USB</string>
+    <string name="cat_disconnect">Déconnecter CAT</string>
 </resources>

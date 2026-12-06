@@ -40,21 +40,24 @@ class MainActivity : ComponentActivity() {
     private lateinit var audio: AudioController
     private lateinit var rx: RxController
     private lateinit var locator: LocatorController
+    private lateinit var cat: UsbCat
+    override fun onStop() { cat.stop(); super.onStop() }
     override fun onPause() { audio.stop(); rx.stop(); locator.cancel(); super.onPause() }
-    override fun onDestroy() { rx.close(); audio.close(); super.onDestroy() }
+    override fun onDestroy() { cat.close(); rx.close(); audio.close(); super.onDestroy() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val store = StationStore(this)
+        cat = UsbCat(this)
         audio = AudioController(this)
         rx = RxController(this)
         locator = LocatorController(this)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx) } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat) } }
     }
 }
 
-@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController) {
+@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: UsbCat) {
     var s by remember { mutableStateOf(store.load()) }
     fun update(next: Station) { if (next.copy(level = s.level) != s) { audio.stop(); rx.stop() }; if (next.level != s.level) audio.setLevel(next.level); s = next; store.save(next) }
     val context = LocalContext.current
@@ -116,6 +119,10 @@ class MainActivity : ComponentActivity() {
             Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
             Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text(ui(R.string.wspr_next_tx, fmt.format(next), (next.epochSecond - now.epochSecond).toString()))
+            if (cat.active || tab == 2) {
+                val hz = cat.frequency
+                Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status) + " " + cat.detail)
+            }
             HorizontalDivider()
             when(tab) {
                 0 -> {
@@ -222,6 +229,16 @@ class MainActivity : ComponentActivity() {
                         languagePrefs.edit().putString("language", language).apply()
                     }
                     HorizontalDivider()
+                    Text("USB CAT", style = MaterialTheme.typography.titleLarge)
+                    Choice(cat.radio.label, CatRadio.entries.map { it.label }) { label ->
+                        val model = CatRadio.entries.first { it.label == label }
+                        cat.select(model, model.baud)
+                    }
+                    val rates = listOf(4800, 9600, 19200, 38400, 115200)
+                    Choice("${cat.baud} Bd", rates.map { "$it Bd" }) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
+                    Button(onClick = { if (cat.active) cat.stop() else cat.connect() }) {
+                        Text(ui(if (cat.active) R.string.cat_disconnect else R.string.cat_connect))
+                    }
                     Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
                     Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
                     Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
