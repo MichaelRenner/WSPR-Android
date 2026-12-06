@@ -1,6 +1,6 @@
 # WSPR for Android
 
-Version 0.0.13 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+Version 0.0.14 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 For the experimental native decoder build, see [WSPRD-INTEGRATION.md](WSPRD-INTEGRATION.md). The older deployment and RX notes below describe 0.0.7 unless explicitly stated otherwise.
 
@@ -14,7 +14,7 @@ In Settings, select the radio and baud rate, connect a USB data cable and tap **
 | Kenwood TS-480HX / TS-480SAT | COM (DE-9), single-port USB-to-RS-232 adapter with RTS/CTS | 9600 Bd, 8N1; menu 56 (4800 Bd uses 8N2) | `IF;` reads current operating frequency |
 | Xiegu X6100 | DEV, CH342 SERIAL-B | 19200 Bd, 8N1, CI-V A4 | CI-V 03 reads current frequency |
 
-For the first FTX-1 test match the app baud rate to CAT-1 RATE and set one stop bit. With RX running, verify the waterfall continues while turning the dial. The audio interface remains separately selectable. This version only queries frequency; tuning and PTT remain manual.
+For the first FTX-1 test match the app baud rate to CAT-1 RATE and set one stop bit. With RX running, verify the waterfall continues while turning the dial. The audio interface remains separately selectable. For FTX-1 WSPR transmission, connect CAT, enable CAT PTT in Settings and arm TX. The app checks RX, keys during silent pre-roll and reads back CAT TX before unmuting. STOP and slot completion request RX and verify it. If USB is unplugged while keyed, check the TX indicator and return the radio to RX locally. The test tone uses manual PTT/VOX. The CAT PTT switch defaults to off on each app launch.
 
 ## Implemented
 - TX, RX and Settings tabs; RX captures local audio and displays a live waterfall.

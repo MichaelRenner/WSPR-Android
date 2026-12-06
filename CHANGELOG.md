@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.0.14
+- Add optional FTX-1 CAT PTT for scheduled WSPR transmissions. FTX-1 frequency readout and USB audio confirmed on hardware; PTT hardware validation pending.
+
 ## 0.0.13
 - Read the Kenwood TS-480HX/SAT operating frequency over its RS-232 COM port using a supported single-port USB serial adapter. Hardware test pending.
 

@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val store = StationStore(this)
         cat = UsbCat(this)
-        audio = AudioController(this)
+        audio = AudioController(this, cat)
         rx = RxController(this)
         locator = LocatorController(this)
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat) } }
@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
             Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
             Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text(ui(R.string.wspr_next_tx, fmt.format(next), (next.epochSecond - now.epochSecond).toString()))
+            if (cat.releaseWarning) Text(ui(R.string.ptt_unconfirmed), color = MaterialTheme.colorScheme.error)
             if (cat.active || tab == 2) {
                 val hz = cat.frequency
                 Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status) + " " + cat.detail)
@@ -233,6 +234,13 @@ class MainActivity : ComponentActivity() {
                     Choice(cat.radio.label, CatRadio.entries.map { it.label }) { label ->
                         val model = CatRadio.entries.first { it.label == label }
                         cat.select(model, model.baud)
+                    }
+                    if (cat.radio == CatRadio.FTX1) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
+                            Spacer(Modifier.width(10.dp))
+                            Text(ui(R.string.ptt_enable))
+                        }
                     }
                     val rates = if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                         else listOf(4800, 9600, 19200, 38400, 115200)

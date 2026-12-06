@@ -37,6 +37,20 @@ internal class UsbCat(private val context: Context) {
     var detail by mutableStateOf("")
         private set
 
+    var pttEnabled by mutableStateOf(false)
+    @Volatile private var wanted: Any? = null
+    @Volatile private var acknowledged: Any? = null
+    var releaseWarning by mutableStateOf(false)
+        private set
+
+    fun requestPtt(): Any {
+        check(pttEnabled && radio == CatRadio.FTX1 && active && frequency != null) { "FTX-1 CAT unavailable" }
+        return Any().also { wanted = it }
+    }
+
+    fun isKeyed(token: Any) = acknowledged === token && wanted === token
+    fun releasePtt() { wanted = null }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             val port = waiting ?: return
@@ -52,6 +66,7 @@ internal class UsbCat(private val context: Context) {
 
     fun select(next: CatRadio, speed: Int) {
         stop()
+        if (next != radio) pttEnabled = false
         radio = next
         baud = speed
         prefs.edit().putString("radio", next.name).putInt("baud", speed).apply()
@@ -70,6 +85,7 @@ internal class UsbCat(private val context: Context) {
     }
 
     fun connect() {
+        releaseWarning = false
         stop()
         try {
             val candidates = usb.deviceList.values.mapNotNull(::port)
@@ -108,28 +124,67 @@ internal class UsbCat(private val context: Context) {
                             port.flowControl = UsbSerialPort.FlowControl.RTS_CTS
                         else port.setRTS(true)
                     }
-                    val chunk = ByteArray(256)
-                    var misses = 0
-                    while (session == generation) {
-                        port.write(model.query, 300)
-                        var data = byteArrayOf()
-                        var hz: Long? = null
-                        val deadline = SystemClock.elapsedRealtime() + 450
-                        while (session == generation && hz == null && SystemClock.elapsedRealtime() < deadline) {
-                            val count = port.read(chunk, 100)
-                            if (count > 0) {
-                                data = data.takeLast(64).toByteArray() + chunk.copyOf(count)
-                                hz = model.frequency(data)
+                    fun writeCat(command: String) = port.write(command.toByteArray(Charsets.US_ASCII), 150)
+                    fun txState(): Int? {
+                        writeCat("TX;")
+                        val input = ByteArray(128)
+                        var text = ""
+                        val end = SystemClock.elapsedRealtime() + 180
+                        while (SystemClock.elapsedRealtime() < end) {
+                            val n = port.read(input, 40)
+                            text = text.takeLast(16) + String(input, 0, n, Charsets.US_ASCII)
+                            FtxPtt.parse(text)?.let { return it }
+                        }
+                        return null
+                    }
+                    val ptt = FtxPtt(::writeCat, ::txState)
+                    var owner: Any? = null
+                    try {
+                        val chunk = ByteArray(256)
+                        var misses = 0
+                        while (session == generation) {
+                            val request = wanted
+                            if (ptt.held && (request == null || owner !== request)) {
+                                ptt.release()
+                                acknowledged = null
+                                owner = null
                             }
+                            if (request != null && request !== owner) {
+                                if (ptt.key { session == generation && wanted === request }) {
+                                    acknowledged = request
+                                    owner = request
+                                }
+                                continue
+                            }
+                            port.write(model.query, 300)
+                            var data = byteArrayOf()
+                            var hz: Long? = null
+                            val deadline = SystemClock.elapsedRealtime() + 450
+                            while (session == generation && wanted === request && hz == null && SystemClock.elapsedRealtime() < deadline) {
+                                val count = port.read(chunk, 100)
+                                if (count > 0) {
+                                    data = data.takeLast(64).toByteArray() + chunk.copyOf(count)
+                                    hz = model.frequency(data)
+                                }
+                            }
+                            if (wanted !== request) continue
+                            val value = hz
+                            misses = if (value == null) misses + 1 else 0
+                            if (misses >= 4) {
+                                main.post { if (session == generation) stop(R.string.cat_timeout) }
+                                break
+                            }
+                            main.post { if (session == generation) { frequency = value; status = R.string.cat_wait } }
+                            val next = SystemClock.elapsedRealtime() + 250
+                            while (session == generation && wanted === request && SystemClock.elapsedRealtime() < next)
+                                Thread.sleep(15)
                         }
-                        val value = hz
-                        misses = if (value == null) misses + 1 else 0
-                        if (misses >= 4) {
-                            main.post { if (session == generation) stop(R.string.cat_timeout) }
-                            break
+                    } finally {
+                        acknowledged = null
+                        try { ptt.release() } catch (e: IOException) {
+                            main.post { releaseWarning = true }
+                            throw e
                         }
-                        main.post { if (session == generation) { frequency = value; status = R.string.cat_wait } }
-                        Thread.sleep(250)
                     }
                 } finally {
                     try { if (port.isOpen) port.close() } finally { connection.close() }
@@ -141,6 +196,7 @@ internal class UsbCat(private val context: Context) {
     }
 
     fun stop(reason: Int = R.string.cat_idle) {
+        releasePtt()
         generation++
         waiting = null
         active = false

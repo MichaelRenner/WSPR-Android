@@ -12,7 +12,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /** Main-thread owned audio controller. No microphone capture in this release. */
-class AudioController(context: Context) {
+class AudioController internal constructor(context: Context, private val cat: UsbCat) {
     private val manager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     var outputs by mutableStateOf(emptyList<AudioDeviceInfo>()); private set
@@ -26,6 +26,9 @@ class AudioController(context: Context) {
     private var level = 0f
     var progress by mutableStateOf(0f); private set
     private var wspr = false
+    private var usePtt = false
+    private var pttToken: Any? = null
+    private var audible = false
     private var armed = false
     @Volatile private var generation = 0L
     private var scheduled: Runnable? = null
@@ -38,6 +41,8 @@ class AudioController(context: Context) {
     fun arm(station: Station) {
         stop()
         completed = 0; skipped = 0
+        usePtt = cat.pttEnabled
+        if (usePtt && (!cat.active || cat.frequency == null)) { stop("FTX-1 CAT unavailable"); return }
         session = station
         level = station.level.coerceIn(0,100) / 100f
         prepareNext(station)
@@ -169,7 +174,21 @@ class AudioController(context: Context) {
             if (confirmed == null) {
                 if (wspr && (t.playbackHeadPosition >= WsprAudio.RATE || SystemClock.elapsedRealtime() - started > 750)) { stop("Audio route confirmed too late; arm again"); return }
                 confirmed = d.id
+                if (wspr && usePtt) pttToken = cat.requestPtt()
+            }
+            if (wspr && usePtt) {
+                if (!cat.active) { stop("FTX-1 CAT disconnected"); return }
+                if (pttToken?.let(cat::isKeyed) != true) {
+                    if (audible || t.playbackHeadPosition >= WsprAudio.RATE ||
+                        SystemClock.elapsedRealtime() - started > 850) stop("FTX-1 CAT PTT unconfirmed")
+                    return
+                }
+                if (!audible && (SystemClock.elapsedRealtime() - started > 850 ||
+                    t.playbackHeadPosition >= WsprAudio.RATE)) { stop("FTX-1 CAT PTT too late"); return }
+            }
+            if (!audible) {
                 check(t.setVolume(level) == AudioTrack.SUCCESS) { "Cannot set audio level" }
+                audible = true
                 status = "${if (wspr) "WSPR TX" else "Test tone"} → ${label(d)}"
             }
             if (wspr) {
@@ -189,9 +208,12 @@ class AudioController(context: Context) {
     }
     fun setLevel(percent: Int) {
         level = percent.coerceIn(0,100) / 100f
-        if (confirmed != null) runCatching { track?.setVolume(level) }
+        if (audible) runCatching { track?.setVolume(level) }
     }
     private fun releaseTrack() {
+        if (pttToken != null) cat.releasePtt()
+        pttToken = null
+        audible = false
         handler.removeCallbacks(poll)
         scheduled?.let { handler.removeCallbacks(it) }; scheduled = null
         generation++; armed = false; wspr = false; progress = 0f; nextTxSlot = null
