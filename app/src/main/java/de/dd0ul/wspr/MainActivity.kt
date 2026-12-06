@@ -101,10 +101,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    LaunchedEffect(foreground, micGranted, audio.playing, s.input, s.frequency) {
-        if (foreground && micGranted && !audio.playing) {
+    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, s.input, s.frequency) {
+        if (foreground && micGranted && !audio.playing && !cat.tuning) {
             while (true) {
-                if (!rx.active && !audio.playing) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio)
+                if (!rx.active && !audio.playing && !cat.tuning) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio)
                 delay(2000)
             }
         }
@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
                     val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }; OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }; OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
@@ -147,6 +147,20 @@ class MainActivity : ComponentActivity() {
             if (cat.active || tab == 2) {
                 val hz = cat.frequency
                 Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status) + " " + cat.detail)
+            }
+            if (tab == 0 || tab == 1) {
+                val bands = Dial.forRadio(cat.radio)
+                val current = bands.firstOrNull { it.hz == cat.frequency }
+                val prompt = if (cat.active) R.string.dial_choose else R.string.dial_connect
+                Choice(current?.label ?: ui(prompt), bands.map { it.label },
+                    enabled = cat.frequency != null && !audio.active && !cat.tuning && !cat.releaseWarning) { label ->
+                    if (!audio.active) {
+                        rx.stop()
+                        cat.tune(bands.first { it.label == label })
+                    }
+                }
+                if (cat.tuning) Text(ui(R.string.dial_tuning))
+                if (cat.tuneFailed) Text(ui(R.string.dial_failed), color = MaterialTheme.colorScheme.error)
             }
             HorizontalDivider()
             when(tab) {
@@ -306,9 +320,9 @@ class MainActivity : ComponentActivity() {
     } }
 }
 
-@Composable private fun Choice(selected: String, choices: List<String>, onChoose: (String) -> Unit) {
+@Composable private fun Choice(selected: String, choices: List<String>, enabled: Boolean = true, onChoose: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box { OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) { Text(selected + "  ▾") }; DropdownMenu(expanded = open, onDismissRequest = { open = false }) { choices.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { open = false; onChoose(option) }) } } }
+    Box { OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(selected + "  ▾") }; DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) { choices.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { open = false; onChoose(option) }) } } }
 }
 
 @Composable private fun DeviceChoice(selected: String, devices: List<android.media.AudioDeviceInfo>, audio: AudioController, ui: UiText, onChoose: (String) -> Unit) {

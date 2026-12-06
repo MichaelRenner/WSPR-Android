@@ -29,7 +29,7 @@ internal object ReportQuery {
         try {
             conn.connectTimeout = 8000
             conn.readTimeout = 10000
-            conn.setRequestProperty("User-Agent", "WSPR-Android/0.0.15")
+            conn.setRequestProperty("User-Agent", "WSPR-Android/0.1.0")
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val rows = JSONObject(body).getJSONArray("data")
             return List(rows.length()) { index ->
