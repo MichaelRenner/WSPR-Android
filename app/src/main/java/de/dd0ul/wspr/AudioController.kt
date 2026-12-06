@@ -13,7 +13,7 @@ import kotlin.math.sin
 
 /** Main-thread owned audio controller. No microphone capture in this release. */
 class AudioController internal constructor(context: Context, private val cat: UsbCat,
-    private val beforePlayback: () -> Unit, private val onCompleted: (Long, String) -> Unit) {
+    private val beforePlayback: () -> Unit, private val onCompleted: (Long, String, ReportBand?) -> Unit) {
     private val manager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     var outputs by mutableStateOf(emptyList<AudioDeviceInfo>()); private set
@@ -34,6 +34,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
     private var armed = false
     @Volatile private var generation = 0L
     private var scheduled: Runnable? = null
+    private var txBand: ReportBand? = null
     private var target = 0L
     private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var session: Station? = null
@@ -97,7 +98,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
                         handler.postDelayed(this, 100)
                         return
                     }
-                    try { beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
+                    try { txBand = ReportBand.at(cat.frequency); beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }
                 }
             }
@@ -203,7 +204,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
         } catch (e: Exception) { stop("Audio error: ${e.message}") }
     }
     private fun finishTransmission() {
-        session?.let { onCompleted(target - 1000L, it.call) }
+        session?.let { onCompleted(target - 1000L, it.call, txBand) }
         completed++
         val current = session
         if (current == null || !current.repeat) { stop("WSPR transmission complete"); return }

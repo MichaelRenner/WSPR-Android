@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.1.0 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.1.1 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -105,4 +105,5 @@
     <string name="dial_connect">Für die Bandwahl USB-CAT in den Einstellungen verbinden</string>
     <string name="dial_tuning">RX/TX-Frequenz wird eingestellt…</string>
     <string name="dial_failed">CAT-Abstimmung unbestätigt. Funkgerät prüfen und Band erneut wählen.</string>
+    <string name="report_all_bands">Alle Bänder</string>
 </resources>
