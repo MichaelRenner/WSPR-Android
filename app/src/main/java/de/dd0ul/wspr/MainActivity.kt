@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
     val next = Instant.ofEpochMilli(audio.nextTxSlot ?: WsprAudio.nextSlot(now.toEpochMilli()))
-                    val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
+                    val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
@@ -203,7 +203,11 @@ class MainActivity : ComponentActivity() {
                             else -> R.string.wspr_type_auto
                         }) }
                         Choice(typeLabels[s.type.ordinal], typeLabels) { label -> update(s.copy(type = MessageType.entries[typeLabels.indexOf(label)])) }
-                        OutlinedTextField(s.call, { update(s.copy(call = it.uppercase(Locale.ROOT).take(16))) }, label = { Text(ui(R.string.wspr_callsign)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        if (s.type == MessageType.AUTO) {
+                            Text("Type 1/2 : Type 3")
+                            Choice("${s.autoRatio}:1", (1..4).map { "$it:1" }, enabled = !audio.active) { update(s.copy(autoRatio = it.substringBefore(":").toInt())) }
+                        }
+                        OutlinedTextField(s.call, { update(s.copy(call = it.trim().uppercase(Locale.ROOT).take(16))) }, label = { Text(ui(R.string.wspr_callsign)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         if (s.type != MessageType.TYPE2) {
                             OutlinedTextField(
                                 value = if (s.type == MessageType.TYPE1) s.grid.take(4) else s.grid,
@@ -240,7 +244,7 @@ class MainActivity : ComponentActivity() {
                         OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text(ui(R.string.wspr_frequency)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text(ui(R.string.wspr_audio_level, s.level))
                         Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
-                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(ui(R.string.wspr_preview)); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(ui.status(it), color = MaterialTheme.colorScheme.error) } } }
+                        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(ui(R.string.wspr_preview)); s.messages().distinct().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(ui.status(it), color = MaterialTheme.colorScheme.error) } } }
                         if(s.type == MessageType.TYPE3) Text(ui(R.string.wspr_hash_hint))
                         Text(ui(R.string.wspr_tx_hint))
                     }
@@ -278,6 +282,10 @@ class MainActivity : ComponentActivity() {
                                 if (index != 0) HorizontalDivider()
                                 Text(listOf(spot.call, spot.grid, "${spot.dbm} dBm").filter { it.isNotEmpty() }.joinToString("  "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(if (spot.quality.isFinite()) ui(R.string.wspr_rx_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt, spot.quality * 100) else ui(R.string.wspr_rx_native_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt), style = MaterialTheme.typography.bodySmall)
+                                spot.dialHz?.let { dial ->
+                                    val band = Dial.all.minByOrNull { kotlin.math.abs(it.hz - dial) }?.takeIf { kotlin.math.abs(it.hz - dial) <= 3000 }?.band.orEmpty()
+                                    Text(String.format(Locale.ROOT, "%.6f MHz%s", (dial + spot.hz) / 1e6, if (band.isEmpty()) "" else " · $band"), color = MaterialTheme.colorScheme.primary)
+                                }
                                 spot.snrDb?.let { Text(ui(R.string.wspr_rx_snr, it), style = MaterialTheme.typography.bodySmall) }
                             }
                         } }
