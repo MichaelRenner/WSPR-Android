@@ -45,11 +45,13 @@ internal class DialTuner(private val send: (ByteArray) -> Unit, private val read
                 setting("VS0;", "VS;")
                 setting("ST0;", "ST;")
                 ascii("FA" + dial.hz.toString().padStart(9, '0') + ";")
+                setting("MD02;", "MD0;")
             }
             CatRadio.TS480 -> {
                 setting("FR0;", "FR;")
                 setting("FT0;", "FT;")
                 ascii("FA" + dial.hz.toString().padStart(11, '0') + ";")
+                setting("MD2;", "MD;")
             }
             CatRadio.X6100 -> {
                 civ(0x0f, 0)
