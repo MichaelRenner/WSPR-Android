@@ -22,6 +22,8 @@ class RigProtocolTest {
             "+\\set_split_vfo 0 VFOA" to "set_split_vfo: 0 VFOA\nRPRT 0\n",
             "+\\get_split_vfo" to "get_split_vfo:\nSplit: 0\nTX VFO: VFOA\nRPRT 0\n",
             "+\\set_freq 14095600" to "set_freq: 14095600\nRPRT 0\n",
+            "+\\set_mode USB 0" to "set_mode: USB 0\nRPRT 0\n",
+            "+\\get_mode" to "get_mode:\nMode: USB\nPassband: 2400\nRPRT 0\n",
             "+\\get_freq" to "get_freq:\nFrequency: 14095600\nRPRT 0\n",
             "+\\get_ptt" to "get_ptt:\nPTT: 0\nRPRT 0\n",
             "+\\set_ptt 1" to "set_ptt: 1\nRPRT 0\n",
