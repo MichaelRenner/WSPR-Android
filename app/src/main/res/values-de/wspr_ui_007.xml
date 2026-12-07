@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.1.3 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.1.4 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
