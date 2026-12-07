@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise PTT release against a local mock; never connects to a radio."""
 import asyncio
+import contextlib
 import importlib.util
 import pathlib
 import unittest
@@ -36,7 +37,10 @@ class GuardTest(unittest.IsolatedAsyncioTestCase):
                 return line
 
     async def asyncTearDown(self):
-        self.writer.close(); await self.writer.wait_closed()
+        self.writer.close()
+        # The maximum-duration test intentionally closes the peer while polling.
+        with contextlib.suppress(ConnectionError):
+            await self.writer.wait_closed()
         await asyncio.sleep(.05)
         self.watchdog.cancel()
         for server in [self.proxy, self.backend]:

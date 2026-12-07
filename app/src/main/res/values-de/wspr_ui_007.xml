@@ -47,7 +47,7 @@
     <string name="wspr_rx_native_detail">%1$s · %2$.1f Hz · DT %3$+.2f s</string>
     <string name="wspr_rx_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · Sync %4$.0f%%</string>
     <string name="wspr_rx_info">Nativer Decoder: wsprd · SNR-Referenzbandbreite: 2500 Hz</string>
-    <string name="wspr_rx_hash_info">Spitze Klammern kennzeichnen ein gehashtes Rufzeichen. Die Auflösung über mehrere Zeitfenster wird noch nicht unterstützt. Keine Uploads.</string>
+    <string name="wspr_rx_hash_info">Spitze Klammern kennzeichnen ein gehashtes Rufzeichen. Die Auflösung über mehrere Zeitfenster wird noch nicht unterstützt.</string>
     <string name="wspr_interfaces">Audioschnittstellen</string>
     <string name="wspr_output_tx">Ausgang (TX)</string>
     <string name="wspr_input_rx">Eingang (RX)</string>

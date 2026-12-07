@@ -27,7 +27,7 @@ For example, on 2 m select **144.489000 MHz**. With the lowest audio tone at 150
 
 Grant microphone access once. The receiver runs across the TX, RX and Settings tabs while the app is in the foreground. Waiting for TX and skipped slots remain available for RX. Playback pauses capture and it resumes after the WSPR transmission, STOP or a test tone. A complete preceding waveform remains eligible for decoding at an RX/TX transition.
 
-The TX tab shows remote reception reports from WSPRnet via the public HTTPS interface at db1.wspr.live. After each completed WSPR transmission it sends the transmitting callsign, UTC slot time and band recorded at transmission start (all bands if the CAT frequency was unavailable or unrecognised), retries at approximately 1, 3, 6 and 10 minutes, and keeps the most recent 20 transmissions in memory. Partial transmissions and test tones do not initiate queries. No reception reports or audio are uploaded. Results can arrive late; a missing report does not prove that the signal was unheard.
+The TX tab shows remote reception reports from WSPRnet via the public HTTPS interface at db1.wspr.live. After each completed WSPR transmission it sends the transmitting callsign, UTC slot time and band recorded at transmission start (all bands if the CAT frequency was unavailable or unrecognised), retries at approximately 1, 3, 6 and 10 minutes, and keeps the most recent 20 transmissions in memory. Partial transmissions and test tones do not initiate queries. RX reception reports can be uploaded separately when explicitly enabled in Settings; audio is never uploaded. Results can arrive late; a missing report does not prove that the signal was unheard.
 
 ## USB CAT frequency monitor (0.0.12)
 

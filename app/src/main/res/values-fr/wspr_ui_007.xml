@@ -47,7 +47,7 @@
     <string name="wspr_rx_native_detail">%1$s · %2$.1f Hz · DT %3$+.2f s</string>
     <string name="wspr_rx_detail">%1$s · %2$.1f Hz · DT %3$+.2f s · Sync %4$.0f%%</string>
     <string name="wspr_rx_info">Décodeur natif : wsprd · Bande de référence du SNR : 2500 Hz</string>
-    <string name="wspr_rx_hash_info">Les chevrons indiquent un indicatif haché. La résolution entre créneaux successifs n’est pas encore prise en charge. Aucun envoi.</string>
+    <string name="wspr_rx_hash_info">Les chevrons indiquent un indicatif haché. La résolution entre créneaux successifs n’est pas encore prise en charge.</string>
     <string name="wspr_interfaces">Interfaces audio</string>
     <string name="wspr_output_tx">Sortie (TX)</string>
     <string name="wspr_input_rx">Entrée (RX)</string>
