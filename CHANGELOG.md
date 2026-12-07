@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 (CI/device validation pending)
+- Trim callsign input and saved callsign; configurable Auto message ratio 1–4:1, default 3:1.
+- Preserve capture dial frequency with RX spots, display USB RF frequency and known preset band.
+- Identify probability-based skips; set and verify USB mode on band selection for FTX-1, TS-480 and rigctld.
+- Full pre-TX mode guard, X6100 mode control and persistent native hash resolution remain pending.
+
 ## 0.1.3 (CI/device validation pending)
 - Move test tone, encoded symbols, route details and technical diagnostics into a Debug tab visible only on devices named sedna or titan.
 - Preserve ordinary status, upload feedback, waterfall controls and PTT release warnings.
