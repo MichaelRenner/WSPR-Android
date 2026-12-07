@@ -9,21 +9,21 @@ class DialTunerTest {
 
     @Test fun yaesuSetsMainSimplexAndReadsDial() {
         val sent = mutableListOf<String>()
-        val replies = listOf("VS0;", "ST0;", "FA144489000;").iterator()
+        val replies = listOf("VS0;", "ST0;", "MD02;", "FA144489000;").iterator()
         DialTuner({ sent.add(it.toString(Charsets.US_ASCII)) }, { accepts ->
             assertTrue(accepts(replies.next().toByteArray()))
         }).tune(CatRadio.FTX1, twoMetres)
-        assertEquals(listOf("VS0;", "VS;", "ST0;", "ST;", "FA144489000;", "FA;"), sent)
+        assertEquals(listOf("VS0;", "VS;", "ST0;", "ST;", "FA144489000;", "MD02;", "MD0;", "FA;"), sent)
     }
 
     @Test fun kenwoodUsesSameVfoForReceiveAndTransmit() {
         val sent = mutableListOf<String>()
-        val replies = listOf("FR0;", "FT0;", "IF00014095600     +00000000002000000 ;").iterator()
+        val replies = listOf("FR0;", "FT0;", "MD2;", "IF00014095600     +00000000002000000 ;").iterator()
         DialTuner({ sent.add(it.toString(Charsets.US_ASCII)) }, { accepts ->
             assertFalse(accepts("FT1;".toByteArray()))
             assertTrue(accepts(replies.next().toByteArray()))
         }).tune(CatRadio.TS480, twentyMetres)
-        assertEquals(listOf("FR0;", "FR;", "FT0;", "FT;", "FA00014095600;", "IF;"), sent)
+        assertEquals(listOf("FR0;", "FR;", "FT0;", "FT;", "FA00014095600;", "MD2;", "MD;", "IF;"), sent)
     }
 
     @Test fun xieguRequiresAcknowledgementAndBcdFrequencyReadback() {
