@@ -94,7 +94,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
                         skipped++
                         target = WsprAudio.nextSlot(System.currentTimeMillis() + 1500)
                         nextTxSlot = target
-                        status = "Slot skipped ($skipped); next message: $message"
+                        status = "Slot skipped (TX probability: ${station.txProbability}%); next message: $message"
                         handler.postDelayed(this, 100)
                         return
                     }
