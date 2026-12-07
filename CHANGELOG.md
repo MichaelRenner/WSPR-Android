@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 (CI/device validation pending)
+- Move test tone, encoded symbols, route details and technical diagnostics into a Debug tab visible only on devices named sedna or titan.
+- Preserve ordinary status, upload feedback, waterfall controls and PTT release warnings.
+
 ## 0.1.2 (device validation pending)
 - Compact single-row TX/RX/settings navigation with swipe support and accessible tab selection.
 - Dark-blue/blue/cyan/green/yellow/red waterfall palette with persisted display gain, black level and reset.
