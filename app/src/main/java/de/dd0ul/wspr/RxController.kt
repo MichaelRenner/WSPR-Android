@@ -60,7 +60,7 @@ class RxController(context: Context) {
         try {
             decoderWorker.execute {
                 try {
-                    val found = WsprNative.decode(nativeExecutable, nativeCache, slot, hz, re, im) { decodeGeneration != token }
+                    val found = WsprNative.decode(nativeExecutable, nativeCache, slot, hz, re, im) { decodeGeneration != token }.map { it.copy(dialHz = metadata?.dialHz) }
                     handler.post {
                         if (decodeGeneration == token) {
                             learnCalls(found)
