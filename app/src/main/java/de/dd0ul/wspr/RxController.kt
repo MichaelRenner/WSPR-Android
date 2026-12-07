@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class RxController(context: Context) {
     private val nativeExecutable = java.io.File(context.applicationInfo.nativeLibraryDir, "libwsprd.so")
     private val nativeCache = context.cacheDir
+    internal var onDecoded: ((RxMetadata?, List<WsprRxDecoder.Spot>) -> Unit)? = null
     private val manager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -53,7 +54,7 @@ class RxController(context: Context) {
         return spot.copy(call = hashes.getStringSet(h.toString(), emptySet())?.singleOrNull()?.let { "<$it>" } ?: "<#$h>")
     }
     fun clearSpots() { spots = emptyList() }
-    private fun queueDecode(token: Long, slot: Long, hz: Int, re: FloatArray, im: FloatArray) {
+    private fun queueDecode(token: Long, slot: Long, hz: Int, re: FloatArray, im: FloatArray, metadata: RxMetadata?) {
         if (decodeGeneration != token || !decoderBusy.compareAndSet(false, true)) return
         handler.post { if (decodeGeneration == token) { decoding = true; decodeError = false } }
         try {
@@ -63,6 +64,7 @@ class RxController(context: Context) {
                     handler.post {
                         if (decodeGeneration == token) {
                             learnCalls(found)
+                            onDecoded?.invoke(metadata, found)
                             // Also resolve earlier unknown spots (or mark a newly discovered collision).
                             spots = (found + spots).take(100).map(::resolveCall)
                             lastDecodedSlot = slot; lastDecodedCount = found.size
@@ -77,7 +79,7 @@ class RxController(context: Context) {
         } catch (_: java.util.concurrent.RejectedExecutionException) { decoderBusy.set(false) }
     }
     @SuppressLint("MissingPermission")
-    fun start(key: String, frequency: Int, audio: AudioController) {
+    fun start(key: String, frequency: Int, audio: AudioController, metadata: RxMetadata? = null) {
         if (active || audio.playing) return
         center = frequency.coerceIn(200, 3000); rows = emptyList(); level = -160f; lastDecodedSlot = null; lastDecodedCount = 0; decodeError = false
         val device = if (key.isEmpty()) null else manager.getDevices(AudioManager.GET_DEVICES_INPUTS).singleOrNull { audio.key(it) == key }
@@ -95,7 +97,7 @@ class RxController(context: Context) {
             worker.execute {
                 try {
                     val samples = ShortArray(RxSpectrum.SIZE); var confirmed: Int? = null
-                    val capture = WsprRxDecoder.Capture(hz) { slot, re, im -> queueDecode(decodeToken, slot, hz, re, im) }
+                    val capture = WsprRxDecoder.Capture(hz) { slot, re, im -> queueDecode(decodeToken, slot, hz, re, im, metadata) }
                     var firstBlock = true
                     var originMillis = 0L
                     while (generation == token) {

@@ -24,7 +24,7 @@ object WsprNative {
         val offset = mhz * 1e6 - 1500.0
         if (!snr.isFinite() || !dt.isFinite() || !offset.isFinite() || abs(offset) > 160 || abs(drift) > 20 ||
             !call.matches(cs) || (loc.isNotEmpty() && !grid.matches(loc)) || power !in 0..60 || power % 10 !in listOf(0, 3, 7)) return@mapNotNull null
-        WsprRxDecoder.Spot(utc, center + offset, dt, cs, loc, power, Double.NaN, snrDb = snr)
+        WsprRxDecoder.Spot(utc, center + offset, dt, cs, loc, power, Double.NaN, snrDb = snr, drift = drift)
     }.toList()
 
     fun decode(executable: File, cache: File, utc: Long, center: Int, re: FloatArray, im: FloatArray,

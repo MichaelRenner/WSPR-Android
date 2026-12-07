@@ -1,6 +1,9 @@
 # WSPR for Android
 
-Version 0.1.1 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
+For the 0.1.2 network CAT, WSPRnet RX upload, display controls and solaris setup, see [NETWORK-CAT.md](NETWORK-CAT.md). Upload and PTT default to off.
+
+
+Version 0.1.2 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
 ## Install the test APK
 

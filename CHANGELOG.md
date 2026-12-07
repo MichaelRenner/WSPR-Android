@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 (device validation pending)
+- Compact single-row TX/RX/settings navigation with swipe support and accessible tab selection.
+- Dark-blue/blue/cyan/green/yellow/red waterfall palette with persisted display gain, black level and reset.
+- Opt-in HTTPS WSPRnet RX spot upload, slot-bound receiver/dial metadata, native drift, durable bounded queue, deduplication and limited retries.
+- Network CAT via Hamlib rigctld: frequency monitoring, verified simplex tuning and optional confirmed PTT, preserving USB CAT.
+- Independent optional Python guard proxy releases PTT on client loss, idle lease expiry or maximum TX duration; setup in NETWORK-CAT.md.
+- New local mock tests for Hamlib framing/PTT and guard timeouts, plus upload serialization and validation tests. No synthetic spots published.
+
+
 ## 0.1.1
 - Move the shared CAT band selector to Settings. Swipe or tap to navigate between pages; the selected tab has a contrasting indicator and bold label.
 - Filter remote TX reports by the band at transmission start, including delayed lookups.

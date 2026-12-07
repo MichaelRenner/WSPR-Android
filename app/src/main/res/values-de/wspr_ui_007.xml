@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.1.1 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.1.2 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -106,4 +106,14 @@
     <string name="dial_tuning">RX/TX-Frequenz wird eingestellt…</string>
     <string name="dial_failed">CAT-Abstimmung unbestätigt. Funkgerät prüfen und Band erneut wählen.</string>
     <string name="report_all_bands">Alle Bänder</string>
+    <string name="waterfall_gain">Verstärkung: %1$d dB</string>
+    <string name="waterfall_black">Schwarzpegel: %1$d dBFS</string>
+    <string name="waterfall_reset">Wasserfall zurücksetzen</string>
+    <string name="rig_host">Servername / IP-Adresse</string>
+    <string name="rig_port">TCP-Port</string>
+    <string name="rig_hint">Das Funkgerät wird auf dem Server konfiguriert. Audio nutzt weiterhin die gewählten Schnittstellen am Telefon. Für Netzwerk-PTT den mitgelieferten Schutzproxy oder eine Sendezeitbegrenzung am Funkgerät verwenden.</string>
+    <string name="rig_ptt">CAT-PTT über rigctld</string>
+    <string name="upload_enable">Empfangsmeldungen an WSPRnet senden</string>
+    <string name="upload_hint">Nur neue RX-Dekodierungen. Veröffentlicht eigenes Rufzeichen, Locator und Empfangsdaten. Benötigt eine bestätigte USB-Dialfrequenz über CAT; unbekannte Rufzeichen werden übersprungen. Für lokale Testsignale ausschalten.</string>
+    <string name="upload_status">Upload: %1$d ausstehend · %2$d gesendet · %3$d fehlgeschlagen · %4$d übersprungen</string>
 </resources>

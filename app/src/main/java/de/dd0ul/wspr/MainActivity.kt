@@ -27,6 +27,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -45,32 +48,38 @@ class MainActivity : ComponentActivity() {
     private lateinit var audio: AudioController
     private lateinit var rx: RxController
     private lateinit var locator: LocatorController
-    private lateinit var cat: UsbCat
+    private lateinit var cat: CatController
     private val reports = TxReports()
+    private lateinit var uploader: RxUploader
     private var foreground by mutableStateOf(false)
     override fun onResume() { super.onResume(); foreground = true }
     override fun onStop() { cat.stop(); super.onStop() }
     override fun onPause() { foreground = false; audio.stop(); rx.stop(); locator.cancel(); super.onPause() }
-    override fun onDestroy() { reports.close(); cat.close(); rx.close(); audio.close(); super.onDestroy() }
+    override fun onDestroy() { uploader.close(); reports.close(); cat.close(); rx.close(); audio.close(); super.onDestroy() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val store = StationStore(this)
-        cat = UsbCat(this)
-        rx = RxController(this)
+        cat = CatController(this)
+        uploader = RxUploader(this)
+        rx = RxController(this).apply { onDecoded = uploader::enqueue }
         audio = AudioController(this, cat, rx::suspendForPlayback, reports::completed)
         locator = LocatorController(this)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat, foreground, reports) } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat, foreground, reports, uploader) } }
     }
 }
 
-@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: UsbCat, foreground: Boolean, reports: TxReports) {
+@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: CatController, foreground: Boolean, reports: TxReports, uploader: RxUploader) {
     var s by remember { mutableStateOf(store.load()) }
     fun update(next: Station) { if (next.copy(level = s.level) != s) { audio.stop() }; if (next.input != s.input || next.frequency != s.frequency) rx.stop(); if (next.level != s.level) audio.setLevel(next.level); s = next; store.save(next) }
     val context = LocalContext.current
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
+    var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
+    var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
+    val rxMetadata = cat.frequency?.let { RxMetadata(s.call, s.grid, it) }
+    LaunchedEffect(rxMetadata, uploader.enabled) { rx.stop() }
     val languageCodes = listOf("system", "de", "en", "fr")
     var language by remember { mutableStateOf(languagePrefs.getString("language", "system")?.takeIf { it in languageCodes } ?: "system") }
     val ui = remember(context, language, systemLanguage) {
@@ -105,10 +114,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, s.input, s.frequency) {
+    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, s.input, s.frequency, rxMetadata, uploader.enabled) {
         if (foreground && micGranted && !audio.playing && !cat.tuning) {
             while (true) {
-                if (!rx.active && !audio.playing && !cat.tuning) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio)
+                if (!rx.active && !audio.playing && !cat.tuning) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio, rxMetadata)
                 delay(2000)
             }
         }
@@ -143,20 +152,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        NavigationBar {
-            listOf("TX", "RX", ui(R.string.wspr_settings)).forEachIndexed { index, label ->
-                val selected = tab == index
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { navScope.launch { pager.animateScrollToPage(index) } },
-                    colors = NavigationBarItemDefaults.colors(
-                        indicatorColor = MaterialTheme.colorScheme.primary,
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary
-                    ),
-                    icon = { Text(listOf("TX", "RX", "⚙")[index]) },
-                    label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) }
-                )
+        Surface(tonalElevation = 3.dp) {
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("TX", "RX", "⚙").forEachIndexed { index, label ->
+                    val selected = tab == index
+                    TextButton(onClick = { navScope.launch { pager.animateScrollToPage(index) } },
+                        modifier = Modifier.weight(1f).height(48.dp).semantics {
+                            this.selected = selected
+                            role = Role.Tab
+                            contentDescription = if (index == 2) ui(R.string.wspr_settings) else label
+                        }, colors = ButtonDefaults.textButtonColors(
+                            containerColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)) {
+                        Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
             }
         }
     } }) { padding ->
@@ -246,8 +256,17 @@ class MainActivity : ComponentActivity() {
                         Text(ui.status(rx.status) + if (rx.route.isNotEmpty()) " · ${rx.route}" else "")
                         Text(ui(R.string.wspr_rms, rx.level))
                         LinearProgressIndicator(progress = { ((rx.level + 80f) / 80f).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
-                        Waterfall(rx.rows, if (rx.rows.isEmpty()) s.frequency.toIntOrNull()?.coerceIn(200,3000) ?: 1500 else rx.center)
+                        Waterfall(rx.rows, if (rx.rows.isEmpty()) s.frequency.toIntOrNull()?.coerceIn(200,3000) ?: 1500 else rx.center, waterfallGain, waterfallBlack)
                         Text(ui(R.string.wspr_waterfall_info))
+                        Text(ui(R.string.waterfall_gain, waterfallGain.toInt()))
+                        Slider(waterfallGain, { waterfallGain = it; languagePrefs.edit().putFloat("waterfall_gain", it).apply() }, valueRange = -30f..30f)
+                        Text(ui(R.string.waterfall_black, waterfallBlack.toInt()))
+                        Slider(waterfallBlack, { waterfallBlack = it; languagePrefs.edit().putFloat("waterfall_black", it).apply() }, valueRange = -140f..-60f)
+                        TextButton(onClick = {
+                            waterfallGain = 0f; waterfallBlack = -100f
+                            languagePrefs.edit().remove("waterfall_gain").remove("waterfall_black").apply()
+                        }) { Text(ui(R.string.waterfall_reset)) }
+                        Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
                         if (rx.decoding) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()); Text(ui(R.string.wspr_rx_decoding)) }
                         if (rx.decodeError) Text(ui(R.string.wspr_rx_decode_error), color = MaterialTheme.colorScheme.error)
                         rx.lastDecodedSlot?.let { Text(ui(R.string.wspr_rx_count, fmt.format(Instant.ofEpochMilli(it)), rx.lastDecodedCount)) }
@@ -275,8 +294,20 @@ class MainActivity : ComponentActivity() {
                             languagePrefs.edit().putString("language", language).apply()
                         }
                         HorizontalDivider()
-                        Text("USB CAT", style = MaterialTheme.typography.titleLarge)
-                        Choice(cat.radio.label, CatRadio.entries.map { it.label }) { label ->
+                        Text("CAT", style = MaterialTheme.typography.titleLarge)
+                        Choice(if (cat.network) "rigctld (TCP)" else "USB CAT", listOf("USB CAT", "rigctld (TCP)"), enabled = !audio.active) {
+                            rx.stop(); cat.transport(it != "USB CAT")
+                        }
+                        if (cat.network) {
+                            OutlinedTextField(cat.host, { cat.endpoint(it, cat.port) }, label = { Text(ui(R.string.rig_host)) }, singleLine = true, enabled = !audio.active, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(cat.port, { cat.endpoint(cat.host, it) }, label = { Text(ui(R.string.rig_port)) }, singleLine = true, enabled = !audio.active, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                            Text(ui(R.string.rig_hint))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
+                                Text(ui(R.string.rig_ptt))
+                            }
+                        } else {
+                        Choice(cat.radio.label, CatRadio.entries.map { it.label }, enabled = !audio.active) { label ->
                             val model = CatRadio.entries.first { it.label == label }
                             cat.select(model, model.baud)
                         }
@@ -289,12 +320,13 @@ class MainActivity : ComponentActivity() {
                         }
                         val rates = if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else listOf(4800, 9600, 19200, 38400, 115200)
-                        Choice("${cat.baud} Bd", rates.map { "$it Bd" }) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
-                        Button(onClick = { if (cat.active) cat.stop() else cat.connect() }) {
+                        Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
+                        }
+                        Button(onClick = { if (cat.active) { audio.stop(); rx.stop(); cat.stop() } else cat.connect() }, enabled = !audio.active) {
                             Text(ui(if (cat.active) R.string.cat_disconnect else R.string.cat_connect))
                         }
                         Text(ui(R.string.dial_choose))
-                        val bands = Dial.forRadio(cat.radio)
+                        val bands = if (cat.network) Dial.all else Dial.forRadio(cat.radio)
                         val current = bands.firstOrNull { it.hz == cat.frequency }
                         val prompt = if (cat.active) R.string.dial_choose else R.string.dial_connect
                         Choice(current?.label ?: ui(prompt), bands.map { it.label },
@@ -309,7 +341,13 @@ class MainActivity : ComponentActivity() {
                         Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
                         Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
                         Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
-                        Text(ui.status(audio.status)); Text(ui(R.string.wspr_saved)); Text(ui(R.string.wspr_no_upload))
+                        Text(ui.status(audio.status)); Text(ui(R.string.wspr_saved))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(uploader.enabled, { uploader.enable(it) })
+                            Text(ui(R.string.upload_enable))
+                        }
+                        Text(ui(R.string.upload_hint))
+                        Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
                     }
                 }
             }
@@ -360,18 +398,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun Waterfall(rows: List<FloatArray>, center: Int) {
+@Composable private fun Waterfall(rows: List<FloatArray>, center: Int, gain: Float, black: Float) {
     Canvas(Modifier.fillMaxWidth().height(260.dp)) {
         drawRect(Color(0xFF071525))
         val h = size.height / RxSpectrum.HISTORY_ROWS.toFloat()
         rows.asReversed().forEachIndexed { y, row ->
             val w = size.width / row.size
             row.forEachIndexed { x, db ->
-                val t = ((db + 100f) / 80f).coerceIn(0f, 1f)
-                val color = when {
-                    t < 0.5f -> Color(0f, t * 1.4f, 0.12f + t * 1.6f)
-                    else -> Color((t - 0.5f) * 2f, 0.7f + (t - 0.5f) * 0.6f, (1f - t) * 1.8f)
-                }
+                val color = Color(WaterfallPalette.rgb(db, gain, black))
                 drawRect(color, topLeft = Offset(x * w, y * h), size = androidx.compose.ui.geometry.Size(w + 0.5f, h + 0.5f))
             }
         }

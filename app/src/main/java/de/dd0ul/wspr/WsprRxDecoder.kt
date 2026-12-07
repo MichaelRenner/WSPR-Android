@@ -22,7 +22,7 @@ object WsprRxDecoder {
         "001110110011010001110000010100110000000110101100011000").map { it - '0' }.toIntArray()
     private val powers = (0..60).filter { it % 10 in listOf(0,3,7) }
     private val chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ "
-    data class Spot(val utcMillis: Long, val hz: Double, val dt: Double, val call: String, val grid: String, val dbm: Int, val quality: Double, val hash: Int? = null, val snrDb: Double? = null)
+    data class Spot(val utcMillis: Long, val hz: Double, val dt: Double, val call: String, val grid: String, val dbm: Int, val quality: Double, val hash: Int? = null, val snrDb: Double? = null, val drift: Int = 0)
     data class Message(val call: String, val grid: String, val dbm: Int, val hash: Int? = null)
     private data class Candidate(val bin: Int, val start: Int, val quality: Double, val soft: FloatArray)
     private data class Path(val reg: Int, val bits: Long, val score: Double)

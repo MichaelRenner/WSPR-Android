@@ -12,7 +12,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /** Main-thread owned audio controller. No microphone capture in this release. */
-class AudioController internal constructor(context: Context, private val cat: UsbCat,
+class AudioController internal constructor(context: Context, private val cat: CatController,
     private val beforePlayback: () -> Unit, private val onCompleted: (Long, String, ReportBand?) -> Unit) {
     private val manager = context.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
@@ -45,7 +45,7 @@ class AudioController internal constructor(context: Context, private val cat: Us
         stop()
         completed = 0; skipped = 0
         usePtt = cat.pttEnabled
-        if (usePtt && (!cat.active || cat.frequency == null)) { stop("FTX-1 CAT unavailable"); return }
+        if (usePtt && (!cat.active || cat.frequency == null)) { stop("CAT unavailable"); return }
         session = station
         level = station.level.coerceIn(0,100) / 100f
         prepareNext(station)
@@ -181,14 +181,14 @@ class AudioController internal constructor(context: Context, private val cat: Us
                 if (wspr && usePtt) pttToken = cat.requestPtt()
             }
             if (wspr && usePtt) {
-                if (!cat.active) { stop("FTX-1 CAT disconnected"); return }
+                if (!cat.active) { stop("CAT disconnected"); return }
                 if (pttToken?.let(cat::isKeyed) != true) {
                     if (audible || t.playbackHeadPosition >= WsprAudio.RATE ||
-                        SystemClock.elapsedRealtime() - started > 850) stop("FTX-1 CAT PTT unconfirmed")
+                        SystemClock.elapsedRealtime() - started > 850) stop("CAT PTT unconfirmed")
                     return
                 }
                 if (!audible && (SystemClock.elapsedRealtime() - started > 850 ||
-                    t.playbackHeadPosition >= WsprAudio.RATE)) { stop("FTX-1 CAT PTT too late"); return }
+                    t.playbackHeadPosition >= WsprAudio.RATE)) { stop("CAT PTT too late"); return }
             }
             if (!audible) {
                 check(t.setVolume(level) == AudioTrack.SUCCESS) { "Cannot set audio level" }
