@@ -122,7 +122,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    val pager = rememberPagerState(pageCount = { 3 })
+    val developerMode = remember(context) {
+        runCatching { android.provider.Settings.Global.getString(context.contentResolver, "device_name") }
+            .getOrNull()?.trim()?.lowercase(Locale.ROOT) in setOf("sedna", "titan")
+    }
+    val pager = rememberPagerState(pageCount = { if (developerMode) 4 else 3 })
     val tab = pager.currentPage
     val navScope = rememberCoroutineScope()
     var now by remember { mutableStateOf(Instant.now()) }
@@ -132,7 +136,7 @@ class MainActivity : ComponentActivity() {
                     val encoded = remember(s) { s.messages().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }; OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
@@ -154,7 +158,7 @@ class MainActivity : ComponentActivity() {
         }
         Surface(tonalElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("TX", "RX", "⚙").forEachIndexed { index, label ->
+                (if (developerMode) listOf("TX", "RX", "⚙", "Debug") else listOf("TX", "RX", "⚙")).forEachIndexed { index, label ->
                     val selected = tab == index
                     TextButton(onClick = { navScope.launch { pager.animateScrollToPage(index) } },
                         modifier = Modifier.weight(1f).height(48.dp).semantics {
@@ -180,7 +184,7 @@ class MainActivity : ComponentActivity() {
                 if (cat.releaseWarning) Text(ui(R.string.ptt_unconfirmed), color = MaterialTheme.colorScheme.error)
                 if (cat.active || page == 2) {
                     val hz = cat.frequency
-                    Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status) + " " + cat.detail)
+                    Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status))
                 }
                 HorizontalDivider()
                 when(page) {
@@ -237,13 +241,6 @@ class MainActivity : ComponentActivity() {
                         Text(ui(R.string.wspr_audio_level, s.level))
                         Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
                         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(ui(R.string.wspr_preview)); s.messages().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(ui.status(it), color = MaterialTheme.colorScheme.error) } } }
-                        if (encoded.isNotEmpty()) {
-                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
-                                Text(ui(R.string.wspr_symbols))
-                                encoded.forEach { result -> result.fold(onSuccess = { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }, onFailure = { Text(ui(R.string.wspr_encoding_failed, it.message ?: ui(R.string.wspr_unknown_error)), color = MaterialTheme.colorScheme.error) }) }
-                                Text(ui(R.string.wspr_fsk_info))
-                            } }
-                        }
                         if(s.type == MessageType.TYPE3) Text(ui(R.string.wspr_hash_hint))
                         Text(ui(R.string.wspr_tx_hint))
                     }
@@ -253,11 +250,11 @@ class MainActivity : ComponentActivity() {
                         if (!micGranted) TextButton(onClick = { rxPermission.launch(Manifest.permission.RECORD_AUDIO) }) {
                             Text(ui(R.string.rx_allow_mic))
                         }
-                        Text(ui.status(rx.status) + if (rx.route.isNotEmpty()) " · ${rx.route}" else "")
+                        Text(ui.status(rx.status))
                         Text(ui(R.string.wspr_rms, rx.level))
                         LinearProgressIndicator(progress = { ((rx.level + 80f) / 80f).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
                         Waterfall(rx.rows, if (rx.rows.isEmpty()) s.frequency.toIntOrNull()?.coerceIn(200,3000) ?: 1500 else rx.center, waterfallGain, waterfallBlack)
-                        Text(ui(R.string.wspr_waterfall_info))
+
                         Text(ui(R.string.waterfall_gain, waterfallGain.toInt()))
                         Slider(waterfallGain, { waterfallGain = it; languagePrefs.edit().putFloat("waterfall_gain", it).apply() }, valueRange = -30f..30f)
                         Text(ui(R.string.waterfall_black, waterfallBlack.toInt()))
@@ -266,7 +263,7 @@ class MainActivity : ComponentActivity() {
                             waterfallGain = 0f; waterfallBlack = -100f
                             languagePrefs.edit().remove("waterfall_gain").remove("waterfall_black").apply()
                         }) { Text(ui(R.string.waterfall_reset)) }
-                        Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
+
                         if (rx.decoding) { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()); Text(ui(R.string.wspr_rx_decoding)) }
                         if (rx.decodeError) Text(ui(R.string.wspr_rx_decode_error), color = MaterialTheme.colorScheme.error)
                         rx.lastDecodedSlot?.let { Text(ui(R.string.wspr_rx_count, fmt.format(Instant.ofEpochMilli(it)), rx.lastDecodedCount)) }
@@ -284,7 +281,7 @@ class MainActivity : ComponentActivity() {
                                 spot.snrDb?.let { Text(ui(R.string.wspr_rx_snr, it), style = MaterialTheme.typography.bodySmall) }
                             }
                         } }
-                        Text(ui(R.string.wspr_rx_hash_info), style = MaterialTheme.typography.bodySmall)
+
                     }
                     2 -> {
                         Text(ui(R.string.wspr_language), style = MaterialTheme.typography.titleLarge)
@@ -341,13 +338,33 @@ class MainActivity : ComponentActivity() {
                         Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
                         Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
                         Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
-                        Text(ui.status(audio.status)); Text(ui(R.string.wspr_saved))
+                        Text(ui(R.string.wspr_saved))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(uploader.enabled, { uploader.enable(it) })
                             Text(ui(R.string.upload_enable))
                         }
                         Text(ui(R.string.upload_hint))
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
+
+                    }
+                    3 -> if (developerMode) {
+                        Text("Debug", style = MaterialTheme.typography.titleLarge)
+                        Text("CAT: " + ui(cat.status) + " " + cat.detail)
+                        Text("RX: " + ui.status(rx.status) + " · " + rx.route)
+                        Text("TX: " + ui.status(audio.status))
+                        Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
+OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+                        if (audio.playing || audio.active) OutlinedButton(onClick = { audio.stop() }) { Text(ui(R.string.wspr_stop)) }
+                        if (encoded.isNotEmpty()) {
+                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+                                Text(ui(R.string.wspr_symbols))
+                                encoded.forEach { result -> result.fold(onSuccess = { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }, onFailure = { Text(ui(R.string.wspr_encoding_failed, it.message ?: ui(R.string.wspr_unknown_error)), color = MaterialTheme.colorScheme.error) }) }
+                                Text(ui(R.string.wspr_fsk_info))
+                            } }
+                        }
+
+                        Text(ui(R.string.wspr_waterfall_info))
+                        Text(ui(R.string.wspr_rx_hash_info), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
