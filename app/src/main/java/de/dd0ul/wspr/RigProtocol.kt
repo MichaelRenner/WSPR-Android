@@ -49,6 +49,8 @@ internal class RigProtocol(host: String, port: Int) : Closeable {
         command("set_split_vfo 0 VFOA")
         if (command("get_split_vfo")["Split"] != "0") throw IOException("Split still enabled")
         command("set_freq $hz")
+        command("set_mode USB 0")
+        if (command("get_mode")["Mode"] != "USB") throw IOException("USB mode readback mismatch")
         if (frequency() != hz) throw IOException("Frequency readback mismatch")
     }
     fun setPtt(on: Boolean) {
