@@ -24,7 +24,7 @@ request. Unsupported split, frequency or PTT commands fail rather than assuming
 that the radio accepted them. Other clients and front-panel tuning can interfere;
 use exclusive control during WSPR operation.
 
-## Example on solaris (Linux host)
+## Example on a Linux host
 
 Find the actual Hamlib model ID and serial device first:
 
@@ -48,10 +48,9 @@ In a second terminal, from the repository root:
 python3 tools/rigctld-guard.py --listen 192.168.1.10 --port 4534
 ```
 
-Replace `192.168.1.10` with solaris's LAN address. In the app enter that address
-(or `solaris` if name resolution works) and port **4534**. To edit a local service
-configuration use `vi`. On a real Solaris/illumos operating system install Hamlib
-and Python through its package system and use its serial device naming instead.
+Replace `192.168.1.10` with the Linux host's LAN address. In the app enter that
+address (or the host's actual hostname, for example `linux`, if name resolution
+works) and port **4534**. To edit a local service configuration use `vi`.
 
 The guard serves one client, allows only this app's frequency/split/PTT commands,
 and attempts PTT OFF when the client disconnects, stops making requests for three
