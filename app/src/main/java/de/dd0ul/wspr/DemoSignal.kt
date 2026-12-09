@@ -1,0 +1,50 @@
+package de.dd0ul.wspr
+
+import kotlin.math.*
+import kotlin.random.Random
+
+/** Deterministic local input only. Never connected to the radio or uploader. */
+internal object DemoSignal {
+    const val MESSAGE = "DD0UL JN58 37"
+    const val CENTER = 1500
+    const val OFFSET = 60
+    const val DIAL = 14095600L
+    fun iq(cancelled: () -> Boolean = { false }): Pair<FloatArray, FloatArray> {
+        val symbols = WsprEncoder.encode(MESSAGE)
+        val re = FloatArray(WsprRxDecoder.SLOT)
+        val im = FloatArray(re.size)
+        val rng = Random(42)
+        var phase = 0.0
+        for (i in re.indices) {
+            if (i % 512 == 0) check(!cancelled())
+            val symbol = if (i >= 750) (i - 750) / 512 else -1
+            if (symbol in symbols.indices) {
+                phase += 2 * PI * (OFFSET + (symbols[symbol] - 1.5) * WsprAudio.SPACING) / WsprRxDecoder.RATE
+                re[i] = (0.6 * cos(phase)).toFloat()
+                im[i] = (0.6 * sin(phase)).toFloat()
+            }
+            re[i] += (rng.nextDouble(-0.02, 0.02)).toFloat()
+            im[i] += (rng.nextDouble(-0.02, 0.02)).toFloat()
+        }
+        return re to im
+    }
+    /** Real FFT of the same symbol sequence, at 48 kHz, with deterministic local noise. */
+    fun waterfall(cancelled: () -> Boolean = { false }): List<FloatArray> {
+        val symbols = WsprEncoder.encode(MESSAGE)
+        val rng = Random(42)
+        var phase = 0.0
+        return List(RxSpectrum.HISTORY_ROWS) { row ->
+            check(!cancelled())
+            val symbol = row - 2
+            val step = 2 * PI * (CENTER + OFFSET - 1.5 * WsprAudio.SPACING +
+                symbols.getOrElse(symbol) { 0 } * WsprAudio.SPACING) / WsprAudio.RATE
+            val pcm = ShortArray(RxSpectrum.SIZE) {
+                phase += step
+                if (phase > 2 * PI) phase -= 2 * PI
+                val signal = if (symbol in symbols.indices) 180 * sin(phase) else 0.0
+                (signal + rng.nextDouble(-120.0, 120.0)).toInt().toShort()
+            }
+            RxSpectrum.spectrum(pcm, CENTER)
+        }
+    }
+}

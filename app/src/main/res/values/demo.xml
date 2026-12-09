@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_title">Demo mode</string>
+    <string name="demo_enter">Open demo mode</string>
+    <string name="demo_description">Offline demonstration: synthetic signals only. No radio, microphone, location, playback or spot upload.</string>
+    <string name="demo_exit">Switch to live radio mode</string>
+    <string name="demo_generate">Generate WSPR audio (in memory)</string>
+    <string name="demo_pcm">Generated %1$d PCM samples, %2$.1f seconds; no audio played.</string>
+    <string name="demo_reports">Illustrative reception reports (not measured)</string>
+    <string name="demo_rx">Local test signal · real native decoding</string>
+    <string name="demo_replay">Replay test signal</string>
+    <string name="demo_error">Demo generation or decoding failed. No results are fabricated.</string>
+    <string name="demo_privacy">Privacy policy</string>
+</resources>

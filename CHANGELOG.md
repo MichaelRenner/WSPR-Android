@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 (CI/device validation pending)
+- Offline demo using the real WSPR encoder, native wsprd decoder and spectrum display; no hardware, audio playback, permissions or uploads in demo.
+- Fresh installs start in demo; live settings remain separate. English, German and French UI.
+- Add native demo fixture test and privacy notice website sources (publication and contact review pending).
+
 ## 0.1.4 (CI/device validation pending)
 - Trim callsign input and saved callsign; configurable Auto message ratio 1–4:1, default 3:1.
 - Preserve capture dial frequency with RX spots, display USB RF frequency and known preset band.
