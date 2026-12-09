@@ -87,7 +87,7 @@ internal class UsbCat(private val context: Context) {
 
     private fun port(device: UsbDevice): UsbSerialPort? {
         val driver = when (radio) {
-            CatRadio.TS480 -> UsbSerialProber.getDefaultProber().probeDevice(device)
+            CatRadio.FT897, CatRadio.TS480 -> UsbSerialProber.getDefaultProber().probeDevice(device)
                 ?.takeIf { it.ports.size == 1 } ?: return null
             CatRadio.FTX1 -> if (device.vendorId == 0x10c4 && device.interfaceCount == 2)
                 Cp21xxSerialDriver(device) else return null
@@ -129,7 +129,7 @@ internal class UsbCat(private val context: Context) {
                 val connection = usb.openDevice(port.driver.device) ?: throw IOException("USB open")
                 try {
                     port.open(connection)
-                    val stopBits = if (model == CatRadio.TS480 && speed == 4800)
+                    val stopBits = if (model == CatRadio.FT897 || (model == CatRadio.TS480 && speed == 4800))
                         UsbSerialPort.STOPBITS_2 else UsbSerialPort.STOPBITS_1
                     port.setParameters(speed, 8, stopBits, UsbSerialPort.PARITY_NONE)
                     if (model == CatRadio.TS480) {
