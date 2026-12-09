@@ -10,7 +10,11 @@ internal data class Dial(val band: String, val hz: Long) {
             Dial("40 m", 7038600), Dial("30 m", 10138700), Dial("20 m", 14095600),
             Dial("17 m", 18104600), Dial("15 m", 21094600), Dial("12 m", 24924600),
             Dial("10 m", 28124600), Dial("6 m", 50293000), Dial("2 m", 144489000), Dial("70 cm", 432300000))
-        fun forRadio(model: CatRadio) = all.filter { model == CatRadio.FTX1 || it.hz < 54000000 }
+        fun forRadio(model: CatRadio) = all.filter { when (model) {
+            CatRadio.FTX1, CatRadio.IC705, CatRadio.IC706MKIIG, CatRadio.THD74, CatRadio.THD75 -> true
+            CatRadio.IC706, CatRadio.IC706MKII -> it.hz < 150000000
+            else -> it.hz < 54000000
+        } }
     }
 }
 
@@ -23,13 +27,13 @@ internal class DialTuner(private val send: (ByteArray) -> Unit, private val read
         readUntil { data -> data.toString(Charsets.US_ASCII).split(';').dropLast(1).contains(set.dropLast(1)) }
     }
 
-    private fun civ(vararg payload: Int) {
-        val frame = intArrayOf(254,254,164,224) + payload + 253
+    private fun civ(model: CatRadio, vararg payload: Int) {
+        val frame = intArrayOf(254,254,requireNotNull(model.civAddress),224) + payload + 253
         send(frame.map { it.toByte() }.toByteArray())
         readUntil { data ->
             for (i in 0..data.size - 6) {
                 if (data[i] == 0xfe.toByte() && data[i+1] == 0xfe.toByte() && data[i+2] == 0xe0.toByte()
-                    && data[i+3] == 0xa4.toByte() && data[i+5] == 0xfd.toByte()) {
+                    && data[i+3] == model.civAddress?.toByte() && data[i+5] == 0xfd.toByte()) {
                     if (data[i+4] == 0xfa.toByte()) throw IOException("CI-V NAK")
                     if (data[i+4] == 0xfb.toByte()) return@readUntil true
                 }
@@ -53,10 +57,12 @@ internal class DialTuner(private val send: (ByteArray) -> Unit, private val read
                 ascii("FA" + dial.hz.toString().padStart(11, '0') + ";")
                 setting("MD2;", "MD;")
             }
-            CatRadio.X6100 -> {
-                civ(0x0f, 0)
+            CatRadio.THD74, CatRadio.THD75 -> throw IOException("Use rigctld")
+            else -> {
+                civ(model, 0x0f, 0)
                 val digits = dial.hz.toString().padStart(10, '0').chunked(2).reversed()
-                civ(5, *digits.map { it.toInt(16) }.toIntArray())
+                civ(model, 5, *digits.map { it.toInt(16) }.toIntArray())
+                if (model != CatRadio.X6100) civ(model, 6, 1)
             }
         }
         send(model.query)

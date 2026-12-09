@@ -45,9 +45,11 @@ internal class RigProtocol(host: String, port: Int) : Closeable {
         ?: throw IOException("Invalid rigctld frequency")
     fun ptt(): Int = command("get_ptt")["PTT"]?.toIntOrNull()
         ?.takeIf { it in 0..3 } ?: throw IOException("Invalid rigctld PTT")
-    fun tune(hz: Long) {
-        command("set_split_vfo 0 VFOA")
-        if (command("get_split_vfo")["Split"] != "0") throw IOException("Split still enabled")
+    fun tune(hz: Long, rxOnly: Boolean = false) {
+        if (!rxOnly) {
+            command("set_split_vfo 0 VFOA")
+            if (command("get_split_vfo")["Split"] != "0") throw IOException("Split still enabled")
+        }
         command("set_freq $hz")
         command("set_mode USB 0")
         if (command("get_mode")["Mode"] != "USB") throw IOException("USB mode readback mismatch")

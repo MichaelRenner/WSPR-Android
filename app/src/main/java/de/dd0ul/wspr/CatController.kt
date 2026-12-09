@@ -12,6 +12,7 @@ internal class CatController(context: Context) {
     var host by mutableStateOf(prefs.getString("host", "solaris") ?: "solaris"); private set
     var port by mutableStateOf(prefs.getString("port", "4532") ?: "4532"); private set
     val radio get() = usb.radio
+    val rxOnly get() = radio.rxOnly
     val baud get() = usb.baud
     val active get() = if (network) net.active else usb.active
     val frequency get() = if (network) net.frequency else usb.frequency
@@ -21,8 +22,8 @@ internal class CatController(context: Context) {
     val tuneFailed get() = if (network) net.tuneFailed else usb.tuneFailed
     val releaseWarning get() = net.releaseWarning || usb.releaseWarning
     var pttEnabled: Boolean
-        get() = if (network) net.pttEnabled else usb.pttEnabled
-        set(value) { if (network) net.pttEnabled = value else usb.pttEnabled = value }
+        get() = !rxOnly && (if (network) net.pttEnabled else usb.pttEnabled)
+        set(value) { if (network) net.pttEnabled = value && !rxOnly else usb.pttEnabled = value && !rxOnly }
     fun transport(value: Boolean) {
         stop(); usb.pttEnabled = false; net.pttEnabled = false; network = value
         prefs.edit().putBoolean("network", value).apply()
@@ -31,16 +32,16 @@ internal class CatController(context: Context) {
         stop(); this.host = host.trim().take(253); this.port = port.filter(Char::isDigit).take(5)
         prefs.edit().putString("host", this.host).putString("port", this.port).apply()
     }
-    fun select(radio: CatRadio, baud: Int) = usb.select(radio, baud)
+    fun select(radio: CatRadio, baud: Int) { stop(); net.pttEnabled = false; usb.select(radio, baud); if (radio.networkOnly && !network) transport(true) }
     fun connect() {
         if (network) {
             val number = port.toIntOrNull() ?: return
             if (number !in 1..65535 || host.isBlank()) return
-            net.connect(host, number)
-        } else usb.connect()
+            net.connect(host, number, rxOnly)
+        } else if (!radio.networkOnly) usb.connect()
     }
     fun tune(dial: Dial) { if (network) net.tune(dial) else usb.tune(dial) }
-    fun requestPtt() = if (network) net.requestPtt() else usb.requestPtt()
+    fun requestPtt(): Any { check(!rxOnly); return if (network) net.requestPtt() else usb.requestPtt() }
     fun releasePtt() { usb.releasePtt(); net.releasePtt() }
     fun isKeyed(token: Any) = if (network) net.isKeyed(token) else usb.isKeyed(token)
     fun stop() { usb.stop(); net.stop() }

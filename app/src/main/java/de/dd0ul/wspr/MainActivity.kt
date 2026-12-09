@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
@@ -322,19 +322,20 @@ class MainActivity : ComponentActivity() {
                         Choice(if (cat.network) "rigctld (TCP)" else "USB CAT", listOf("USB CAT", "rigctld (TCP)"), enabled = !audio.active) {
                             rx.stop(); cat.transport(it != "USB CAT")
                         }
+                        Choice(cat.radio.label, CatRadio.entries.map { it.label }, enabled = !audio.active) { label ->
+                            val model = CatRadio.entries.first { it.label == label }
+                            rx.stop(); cat.select(model, model.baud)
+                        }
+                        if (cat.rxOnly) Text("RX only — rigctld")
                         if (cat.network) {
                             OutlinedTextField(cat.host, { cat.endpoint(it, cat.port) }, label = { Text(ui(R.string.rig_host)) }, singleLine = true, enabled = !audio.active, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(cat.port, { cat.endpoint(cat.host, it) }, label = { Text(ui(R.string.rig_port)) }, singleLine = true, enabled = !audio.active, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                             Text(ui(R.string.rig_hint))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
+                                Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active && !cat.rxOnly)
                                 Text(ui(R.string.rig_ptt))
                             }
                         } else {
-                        Choice(cat.radio.label, CatRadio.entries.map { it.label }, enabled = !audio.active) { label ->
-                            val model = CatRadio.entries.first { it.label == label }
-                            cat.select(model, model.baud)
-                        }
                         if (cat.radio == CatRadio.FTX1) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
@@ -350,7 +351,7 @@ class MainActivity : ComponentActivity() {
                             Text(ui(if (cat.active) R.string.cat_disconnect else R.string.cat_connect))
                         }
                         Text(ui(R.string.dial_choose))
-                        val bands = if (cat.network) Dial.all else Dial.forRadio(cat.radio)
+                        val bands = if (cat.network && !cat.rxOnly) Dial.all else Dial.forRadio(cat.radio)
                         val current = bands.firstOrNull { it.hz == cat.frequency }
                         val prompt = if (cat.active) R.string.dial_choose else R.string.dial_connect
                         Choice(current?.label ?: ui(prompt), bands.map { it.label },

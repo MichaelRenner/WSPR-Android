@@ -32,7 +32,7 @@ internal class NetworkCat {
         if (!active || frequency == null || wanted != null || tuning || releaseWarning) return
         tuning = true; tuneFailed = false; pending.set(dial)
     }
-    fun connect(host: String, port: Int) {
+    fun connect(host: String, port: Int, rxOnly: Boolean = false) {
         stop()
         val session = generation
         active = true; status = R.string.cat_wait
@@ -48,6 +48,7 @@ internal class NetworkCat {
                                 rig.setPtt(false); held = false; keyed = null
                             }
                             if (request != null && request !== keyed) {
+                                check(!rxOnly)
                                 check(rig.ptt() == 0) { "Radio is already transmitting" }
                                 if (session != generation || wanted !== request) continue
                                 held = true // Also release after a partial/ambiguous key command.
@@ -60,7 +61,7 @@ internal class NetworkCat {
                             pending.getAndSet(null)?.let { dial ->
                                 check(!held)
                                 try {
-                                    rig.tune(dial.hz)
+                                    rig.tune(dial.hz, rxOnly)
                                     main.post { if (session == generation) tuning = false }
                                 } catch (e: Exception) {
                                     main.post { if (session == generation) { tuning = false; tuneFailed = true } }

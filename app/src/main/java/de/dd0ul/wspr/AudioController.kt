@@ -42,6 +42,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     var skipped by mutableStateOf(0); private set
     var nextTxSlot by mutableStateOf<Long?>(null); private set
     fun arm(station: Station) {
+        if (cat.rxOnly) return
         stop()
         completed = 0; skipped = 0
         usePtt = cat.pttEnabled
@@ -140,6 +141,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         return devices.singleOrNull { key(it) == savedKey }?.let { label(it) } ?: "Saved device unavailable / ambiguous"
     }
     fun start(frequency: Int, percent: Int, output: String) {
+        if (cat.rxOnly) return
         stop()
         if (frequency !in 200..3000) { status = "Frequency must be 200–3000 Hz"; return }
         refresh()
