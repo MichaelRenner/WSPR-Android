@@ -45,6 +45,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         stop()
         completed = 0; skipped = 0
         usePtt = cat.pttEnabled
+        if (cat.releaseWarning || !cat.powerReady(station.power)) { stop("RF power or CAT release unconfirmed"); return }
         if (usePtt && (!cat.active || cat.frequency == null)) { stop("CAT unavailable"); return }
         session = station
         level = station.level.coerceIn(0,100) / 100f
@@ -98,6 +99,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
                         handler.postDelayed(this, 100)
                         return
                     }
+                    if (!cat.powerReady(station.power) || cat.releaseWarning) { stop("RF power or CAT release unconfirmed"); return }
                     try { txBand = ReportBand.at(cat.frequency); beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }
                 }
@@ -166,6 +168,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     private fun checkRoute() {
         val t = track ?: return
         if (armed) return
+        if (wspr && session?.let { !cat.powerReady(it.power) } == true) { stop("RF power unconfirmed"); return }
         try {
             val d = t.routedDevice
             if (d == null) {

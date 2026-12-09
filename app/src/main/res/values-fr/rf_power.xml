@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cat_none">None (Audio / VOX)</string>
+    <string name="cat_none_hint">Sans commandes CAT ni PTT. Régler la fréquence, la puissance RF et le VOX sur la radio. L’envoi RX nécessite une fréquence CAT connue.</string>
+    <string name="rf_power_sync">Synchroniser la puissance RF TX</string>
+    <string name="rf_power_hint">Lire le réglage à la connexion ; modifier la valeur WSPR règle la puissance par CAT avec relecture. TX bloqué sans confirmation. Il s’agit du réglage, pas de la puissance mesurée.</string>
+    <string name="rf_power_unsupported">Synchronisation RF non prise en charge par cette radio USB. Régler la puissance manuellement.</string>
+    <string name="rf_power_readback">Puissance RF réglée : %1$.3g W (valeur WSPR la plus proche ci-dessus)</string>
+    <string name="rf_power_wait">Attente de confirmation de la puissance RF</string>
+    <string name="rf_power_failed">Puissance RF non confirmée. Vérifier la radio et relire avant TX.</string>
+    <string name="rf_power_refresh">Relire la puissance RF</string>
+</resources>

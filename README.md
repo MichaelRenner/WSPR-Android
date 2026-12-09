@@ -5,6 +5,14 @@ For the 0.1.2 network CAT, WSPRnet RX upload, display controls and Linux setup, 
 
 Version 0.1.2 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
+## CAT None and RF power synchronization (0.1.6)
+
+Select None (Audio / VOX) for a radio without supported CAT. Set frequency, RF power and VOX manually; audio routing is independent. RX uploads require known CAT dial frequency.
+
+Optional RF power synchronization (off by default) reads the radio setting on connection and band changes. When enabled the app attempts CAT connection at startup; PTT is never automatically enabled. The TX field displays nearest valid WSPR dBm plus actual configured watts. Explicit changes request a new setting and readback. No adjustment of audio volume. TX requires a matching confirmed value; on error use Read RF power again or disable synchronization and configure the radio manually. Do not change power on the radio during armed TX; the setting is read on connection, frequency changes and after TX, not continuously measured.
+
+USB: FTX-1 PC identifies field head (5–10 W per CAT manual) or SPA-1 (5–100 W); TS-480 PC uses integer watts (5–100/200 W depending on model/mode). Unsupported settings are refused or readback mismatch blocks TX. X6100 direct USB power remains unsupported pending verified mapping; rigctld may work with a suitable backend. Network uses RFPOWER, power2mW and mW2power with frequency and mode. This controls configured RF power, not actual output or duty-cycle/thermal limits. Hardware tests required before relying on synchronization.
+
 ## Offline demo mode (0.1.5)
 
 Fresh installations open in Demo Mode; existing configured stations retain live mode. Use Settings to switch modes. No radio, microphone permission, location, account or Internet connection is required. RX generates a deterministic WSPR test waveform locally, displays its spectrum and passes the equivalent complex baseband signal to the packaged native wsprd decoder. TX generates PCM in memory without playing it or keying a radio. Example remote reports are explicitly marked as examples. No demo spots are uploaded or queried. Live station configuration is not overwritten. The demo has English, German and French text.

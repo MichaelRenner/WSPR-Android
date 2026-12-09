@@ -93,6 +93,24 @@ class MainActivity : ComponentActivity() {
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
+    var startupCatAttempt by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(foreground) {
+        if (foreground && !startupCatAttempt) {
+            startupCatAttempt = true
+            if (cat.powerSync && cat.powerSupported && !cat.active) cat.connect()
+        }
+    }
+    LaunchedEffect(cat.active, cat.frequency, cat.powerSync, cat.tuning, audio.active, cat.none, cat.network, cat.radio) {
+        if (!audio.active && !cat.tuning && cat.powerSync) cat.refreshPower()
+    }
+    LaunchedEffect(cat.power.reading, cat.powerSync, audio.active) {
+        if (cat.powerSync && !audio.active) cat.power.reading?.let {
+            if (it.dial == cat.frequency) {
+                val best = RfPower.bestMatch(it.milliwatts)
+                if (best != s.power) update(s.copy(power = best))
+            }
+        }
+    }
     val rxMetadata = cat.frequency?.let { RxMetadata(s.call, s.grid, it) }
     LaunchedEffect(rxMetadata, uploader.enabled) { rx.stop() }
     val languageCodes = listOf("system", "de", "en", "fr")
@@ -151,7 +169,7 @@ class MainActivity : ComponentActivity() {
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
@@ -255,7 +273,21 @@ class MainActivity : ComponentActivity() {
                         }
                         Text(ui(R.string.wspr_power))
                         val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
-                        Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels) { update(s.copy(power = Station.powers[powerLabels.indexOf(it)])) }
+                        Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels,
+                            enabled = !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
+                            val dbm = Station.powers[powerLabels.indexOf(it)]
+                            if (cat.powerSync) cat.setPower(dbm) else update(s.copy(power = dbm))
+                        }
+                        if (cat.powerSync) {
+                            val reading = cat.power.reading
+                            if (reading != null && reading.dial == cat.frequency)
+                                Text(ui(R.string.rf_power_readback, reading.milliwatts / 1000.0))
+                            else Text(ui(if (cat.power.failed) R.string.rf_power_failed else R.string.rf_power_wait),
+                                color = if (cat.power.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            TextButton(onClick = { cat.refreshPower() }, enabled = cat.active && !audio.active && !cat.power.busy && !cat.tuning) {
+                                Text(ui(R.string.rf_power_refresh))
+                            }
+                        }
                         OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text(ui(R.string.wspr_frequency)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text(ui(R.string.wspr_audio_level, s.level))
                         Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
@@ -307,7 +339,7 @@ class MainActivity : ComponentActivity() {
 
                     }
                     2 -> {
-                        OutlinedButton(onClick = onDemo, enabled = !audio.active && !cat.tuning && !cat.releaseWarning, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_enter)) }
+                        OutlinedButton(onClick = onDemo, enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_enter)) }
                         Text(ui(R.string.demo_description))
                         PrivacyLink(ui)
                         HorizontalDivider()
@@ -319,9 +351,13 @@ class MainActivity : ComponentActivity() {
                         }
                         HorizontalDivider()
                         Text("CAT", style = MaterialTheme.typography.titleLarge)
-                        Choice(if (cat.network) "rigctld (TCP)" else "USB CAT", listOf("USB CAT", "rigctld (TCP)"), enabled = !audio.active) {
-                            rx.stop(); cat.transport(it != "USB CAT")
+                        val modes = listOf("None (Audio / VOX)", "USB CAT", "rigctld (TCP)")
+                        Choice(modes[if (cat.none) 0 else if (cat.network) 2 else 1], modes,
+                            enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
+                            rx.stop(); cat.transport(listOf("none", "usb", "network")[modes.indexOf(it)])
                         }
+                        if (cat.none) Text(ui(R.string.cat_none_hint))
+                        else {
                         if (cat.network) {
                             OutlinedTextField(cat.host, { cat.endpoint(it, cat.port) }, label = { Text(ui(R.string.rig_host)) }, singleLine = true, enabled = !audio.active, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(cat.port, { cat.endpoint(cat.host, it) }, label = { Text(ui(R.string.rig_port)) }, singleLine = true, enabled = !audio.active, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -354,7 +390,7 @@ class MainActivity : ComponentActivity() {
                         val current = bands.firstOrNull { it.hz == cat.frequency }
                         val prompt = if (cat.active) R.string.dial_choose else R.string.dial_connect
                         Choice(current?.label ?: ui(prompt), bands.map { it.label },
-                            enabled = cat.frequency != null && !audio.active && !cat.tuning && !cat.releaseWarning) { label ->
+                            enabled = cat.frequency != null && !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) { label ->
                             if (!audio.active) {
                                 rx.stop()
                                 cat.tune(bands.first { it.label == label })
@@ -362,6 +398,13 @@ class MainActivity : ComponentActivity() {
                         }
                         if (cat.tuning) Text(ui(R.string.dial_tuning))
                         if (cat.tuneFailed) Text(ui(R.string.dial_failed), color = MaterialTheme.colorScheme.error)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(cat.powerSync, { cat.setPowerSync(it) }, enabled = cat.powerSupported && !audio.active && !cat.tuning && !cat.power.busy)
+                            Spacer(Modifier.width(10.dp))
+                            Text(ui(R.string.rf_power_sync))
+                        }
+                        Text(ui(if (cat.powerSupported) R.string.rf_power_hint else R.string.rf_power_unsupported))
+                        }
                         Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
                         Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
                         Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
@@ -380,7 +423,7 @@ class MainActivity : ComponentActivity() {
                         Text("RX: " + ui.status(rx.status) + " · " + rx.route)
                         Text("TX: " + ui.status(audio.status))
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
-OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && !cat.powerSync && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
                         if (audio.playing || audio.active) OutlinedButton(onClick = { audio.stop() }) { Text(ui(R.string.wspr_stop)) }
                         if (encoded.isNotEmpty()) {
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {

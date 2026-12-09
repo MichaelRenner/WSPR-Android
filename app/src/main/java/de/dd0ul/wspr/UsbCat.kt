@@ -38,6 +38,7 @@ internal class UsbCat(private val context: Context) {
         private set
 
     private val pendingDial = java.util.concurrent.atomic.AtomicReference<Dial?>(null)
+    val power = PowerExchange()
     var tuning by mutableStateOf(false)
         private set
     var tuneFailed by mutableStateOf(false)
@@ -207,6 +208,36 @@ internal class UsbCat(private val context: Context) {
                             }
                             if (wanted !== request) continue
                             val value = hz
+                            if (!ptt.held && wanted == null) power.take()?.let { req ->
+                                val result = runCatching {
+                                    check(value != null && req.dial == value && session == generation && power.isCurrent(req))
+                                    fun readPc(): RfPower.Pc {
+                                        writeCat("PC;")
+                                        val end = SystemClock.elapsedRealtime() + 700
+                                        var text = ""
+                                        while (session == generation && power.isCurrent(req) && SystemClock.elapsedRealtime() < end) {
+                                            val n = port.read(chunk, 75)
+                                            text = text.takeLast(128) + String(chunk, 0, n, Charsets.US_ASCII)
+                                            RfPower.parsePc(model, text)?.let { return it }
+                                        }
+                                        throw IOException("RF power readback unavailable")
+                                    }
+                                    var pc = readPc()
+                                    req.dbm?.let { dbm ->
+                                        val receiving = if (model == CatRadio.FTX1) txState() == 0
+                                            else model == CatRadio.TS480 && RfPower.kenwoodReceiving(data.toString(Charsets.US_ASCII))
+                                        check(receiving && wanted == null && session == generation && power.isCurrent(req))
+                                        val command = RfPower.pcSet(model, pc, dbm)
+                                        val expected = kotlin.math.round(RfPower.milliwatts(dbm) / 1000.0).toInt()
+                                        val amp = pc.amplifier
+                                        writeCat(command)
+                                        pc = readPc()
+                                        check(pc.watts == expected && pc.amplifier == amp) { "RF power readback mismatch" }
+                                    }
+                                    PowerReading(req.dial, pc.watts * 1000)
+                                }.getOrNull()
+                                main.post { if (session == generation) power.finish(req, result) }
+                            }
                             misses = if (value == null) misses + 1 else 0
                             if (misses >= 4) {
                                 main.post { if (session == generation) stop(R.string.cat_timeout) }
@@ -236,6 +267,7 @@ internal class UsbCat(private val context: Context) {
     fun stop(reason: Int = R.string.cat_idle) {
         generation++
         pendingDial.set(null)
+        power.reset()
         tuning = false
         tuneFailed = false
         releasePtt()

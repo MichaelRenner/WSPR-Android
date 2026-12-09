@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 (CI/device validation pending)
+- CAT None (Audio / VOX), no CAT commands and manual station power.
+- Optional RF power setpoint read/synchronize, best-match WSPR dBm, verified write, TX inhibited on unconfirmed settings. FTX-1 and TS-480 USB, backend-dependent rigctld; direct X6100 power pending.
+- Unit tests for conversions and ASCII framing.
+
 ## 0.1.5 (CI/device validation pending)
 - Offline demo using the real WSPR encoder, native wsprd decoder and spectrum display; no hardware, audio playback, permissions or uploads in demo.
 - Fresh installs start in demo; live settings remain separate. English, German and French UI.
