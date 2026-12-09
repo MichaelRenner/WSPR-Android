@@ -399,7 +399,7 @@ class MainActivity : ComponentActivity() {
                         if (cat.tuning) Text(ui(R.string.dial_tuning))
                         if (cat.tuneFailed) Text(ui(R.string.dial_failed), color = MaterialTheme.colorScheme.error)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(cat.powerSync, { cat.setPowerSync(it) }, enabled = cat.powerSupported && !audio.active && !cat.tuning && !cat.power.busy)
+                            Switch(cat.powerSync, { cat.configurePowerSync(it) }, enabled = cat.powerSupported && !audio.active && !cat.tuning && !cat.power.busy)
                             Spacer(Modifier.width(10.dp))
                             Text(ui(R.string.rf_power_sync))
                         }

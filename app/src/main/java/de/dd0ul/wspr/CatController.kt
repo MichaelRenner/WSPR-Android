@@ -13,7 +13,7 @@ internal class CatController(context: Context) {
     var powerSync by mutableStateOf(prefs.getBoolean("power_sync", false) && !none); private set
     val power get() = if (network) net.power else usb.power
     val powerSupported get() = !none && (network || radio == CatRadio.FTX1 || radio == CatRadio.TS480)
-    fun setPowerSync(value: Boolean) {
+    fun configurePowerSync(value: Boolean) {
         powerSync = value && powerSupported
         prefs.edit().putBoolean("power_sync", powerSync).apply()
         usb.power.reset(); net.power.reset()
@@ -48,13 +48,13 @@ internal class CatController(context: Context) {
         stop(); usb.pttEnabled = false; net.pttEnabled = false
         none = mode == "none"; network = mode == "network"
         prefs.edit().putBoolean("network", network).putBoolean("none", none).apply()
-        if (!powerSupported) setPowerSync(false)
+        if (!powerSupported) configurePowerSync(false)
     }
     fun endpoint(host: String, port: String) {
         stop(); this.host = host.trim().take(253); this.port = port.filter(Char::isDigit).take(5)
         prefs.edit().putString("host", this.host).putString("port", this.port).apply()
     }
-    fun select(radio: CatRadio, baud: Int) { usb.select(radio, baud); if (!powerSupported) setPowerSync(false) }
+    fun select(radio: CatRadio, baud: Int) { usb.select(radio, baud); if (!powerSupported) configurePowerSync(false) }
     fun connect() {
         if (none) return
         if (network) {
