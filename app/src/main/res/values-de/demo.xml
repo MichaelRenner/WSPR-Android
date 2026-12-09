@@ -2,13 +2,19 @@
 <resources>
     <string name="demo_title">Demo-Modus</string>
     <string name="demo_enter">Demo-Modus öffnen</string>
-    <string name="demo_description">Offline-Demo mit künstlichen Signalen. Kein Funkgerät, Mikrofon, Standortzugriff, Audioausgabe oder Spot-Upload.</string>
+    <string name="demo_description">Nur künstliche Signale. Kein Funkgerät, Mikrofon, Standortzugriff oder Spot-Upload. TX spielt nur über den Telefonlautsprecher.</string>
     <string name="demo_exit">Zum echten Funkbetrieb wechseln</string>
-    <string name="demo_generate">WSPR-Audio im Speicher erzeugen</string>
-    <string name="demo_pcm">%1$d PCM-Samples erzeugt, %2$.1f Sekunden; kein Audio abgespielt.</string>
+    <string name="demo_generate">WSPR-Demo abspielen</string>
     <string name="demo_reports">Beispiel-Empfangsberichte (nicht gemessen)</string>
     <string name="demo_rx">Lokales Testsignal · echte native Dekodierung</string>
     <string name="demo_replay">Testsignal erneut dekodieren</string>
     <string name="demo_error">Demo-Erzeugung oder Dekodierung fehlgeschlagen. Keine Ergebnisse werden erfunden.</string>
     <string name="demo_privacy">Datenschutzerklärung</string>
+    <string name="demo_banner">SIMULATION · KEINE FUNKAUSSENDUNG</string>
+    <string name="demo_tx_duration">120-Sekunden-Zeitfenster: 110,6 Sekunden WSPR-Audio in Originalgeschwindigkeit plus Stille. Nur Telefonlautsprecher.</string>
+    <string name="demo_tx_done">120-Sekunden-Demo abgeschlossen.</string>
+    <string name="demo_speaker_error">Telefonlautsprecher nicht verfügbar oder Wiedergabe unterbrochen. Keine andere Audioausgabe wird gewählt.</string>
+    <string name="demo_rx_speed">12-fach beschleunigt: 120 Sekunden RX in 10 Sekunden angezeigt, danach echte Dekodierung.</string>
+    <string name="demo_elapsed">%1$d / %2$d s des WSPR-Zeitfensters</string>
+    <string name="demo_close">Schliessen</string>
 </resources>

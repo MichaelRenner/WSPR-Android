@@ -51,12 +51,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var cat: CatController
     private lateinit var reports: TxReports
     private var demo = false
+    private var demoSpeaker: DemoSpeaker? = null
     private lateinit var uploader: RxUploader
     private var foreground by mutableStateOf(false)
     override fun onResume() { super.onResume(); foreground = true }
     override fun onStop() { if (!demo) cat.stop(); super.onStop() }
-    override fun onPause() { foreground = false; if (!demo) { audio.stop(); rx.stop(); locator.cancel() }; super.onPause() }
-    override fun onDestroy() { if (!demo) { uploader.close(); reports.close(); rx.close(); audio.close(); cat.close() }; super.onDestroy() }
+    override fun onPause() { foreground = false; demoSpeaker?.stop(); if (!demo) { audio.stop(); rx.stop(); locator.cancel() }; super.onPause() }
+    override fun onDestroy() { demoSpeaker?.stop(); if (!demo) { uploader.close(); reports.close(); rx.close(); audio.close(); cat.close() }; super.onDestroy() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -69,8 +70,10 @@ class MainActivity : ComponentActivity() {
             recreate()
         }
         if (demo) {
+            val speaker = DemoSpeaker(this)
+            demoSpeaker = speaker
             setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) {
-                DemoScreen(foreground, onLive = { changeMode(false) })
+                DemoScreen(foreground, speaker, onLive = { changeMode(false) })
             } }
             return
         }
@@ -93,11 +96,11 @@ class MainActivity : ComponentActivity() {
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
-    var startupCatAttempt by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(foreground) {
-        if (foreground && !startupCatAttempt) {
-            startupCatAttempt = true
-            if (cat.powerSync && cat.powerSupported && !cat.active) cat.connect()
+    LaunchedEffect(foreground, cat.none, cat.network, cat.host, cat.port, cat.radio, cat.baud) {
+        // Debounce endpoint edits; never enable CAT PTT automatically.
+        if (foreground && !cat.none && !audio.active && !cat.active && !cat.releaseWarning) {
+            delay(750)
+            if (!cat.active && !audio.active && !cat.none && !cat.releaseWarning) cat.connect()
         }
     }
     LaunchedEffect(cat.active, cat.frequency, cat.powerSync, cat.tuning, audio.active, cat.none, cat.network, cat.radio) {
@@ -382,9 +385,8 @@ class MainActivity : ComponentActivity() {
                             else listOf(4800, 9600, 19200, 38400, 115200)
                         Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
                         }
-                        Button(onClick = { if (cat.active) { audio.stop(); rx.stop(); cat.stop() } else cat.connect() }, enabled = !audio.active) {
-                            Text(ui(if (cat.active) R.string.cat_disconnect else R.string.cat_connect))
-                        }
+                        if (!cat.active) TextButton(onClick = { cat.connect() },
+                            enabled = !audio.active && !cat.releaseWarning) { Text(ui(R.string.cat_connect)) }
                         Text(ui(R.string.dial_choose))
                         val bands = if (cat.network) Dial.all else Dial.forRadio(cat.radio)
                         val current = bands.firstOrNull { it.hz == cat.frequency }

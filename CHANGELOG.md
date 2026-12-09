@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 (CI/device validation pending)
+- Real-time 120-second demo TX slot with built-in speaker routing verification, stop and progress; no radio CAT.
+- Clearly marked 12x accelerated RX waterfall, native decode after the 10-second preview; persistent demo banner.
+- Auto-connect selected live CAT transport; retry button only if disconnected. Continuous frequency polling retained.
+- Offline in-app privacy notice bundled from the GitHub Pages source.
+
 ## 0.1.6 (CI/device validation pending)
 - CAT None (Audio / VOX), no CAT commands and manual station power.
 - Optional RF power setpoint read/synchronize, best-match WSPR dBm, verified write, TX inhibited on unconfirmed settings. FTX-1 and TS-480 USB, backend-dependent rigctld; direct X6100 power pending.

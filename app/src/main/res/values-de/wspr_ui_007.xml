@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.1.6 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.1.7 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -89,7 +89,7 @@
     <string name="cat_error">USB-Kommunikationsfehler</string>
     <string name="cat_timeout">Keine Frequenzantwort. Port und Baudrate prüfen.</string>
     <string name="cat_frequency">VFO · %1$,d Hz</string>
-    <string name="cat_connect">VFO über USB lesen</string>
+    <string name="cat_connect">CAT-Verbindung erneut versuchen</string>
     <string name="cat_disconnect">CAT trennen</string>
     <string name="ptt_enable">CAT-PTT für WSPR (FTX-1)</string>
     <string name="ptt_unconfirmed">Empfang unbestätigt. TX-Anzeige am FTX-1 prüfen.</string>

@@ -5,6 +5,14 @@ For the 0.1.2 network CAT, WSPRnet RX upload, display controls and Linux setup, 
 
 Version 0.1.2 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
+## Demo playback and automatic CAT connection (0.1.7)
+
+Demo TX plays a complete 120-second slot at the real WSPR rate: 1 second silent pre-roll, 110.592 seconds of modulation and trailing silence. The player requests the built-in speaker and checks the actual route before unmuting; it stops if routing changes, the user stops playback, leaves TX, or backgrounds the activity. No CAT or audio output to a selected radio is used. RX displays a full 120-second synthetic slot in a clearly labelled 10-second accelerated waterfall, then performs native decoding. A persistent amber banner marks simulation.
+
+Live CAT connects automatically on foreground entry and when the selected transport/endpoint/radio settings change (debounced). Frequency polling continues while connected. If connection fails, use Retry CAT connection; USB permission may be required. CAT None never auto-connects. CAT PTT remains opt-in.
+
+Privacy policy opens the bundled HTML locally (no network); the APK uses the same source as GitHub Pages in docs/privacy.html. Enable Pages separately from repository Settings > Pages > Deploy from a branch > main > /docs.
+
 ## CAT None and RF power synchronization (0.1.6)
 
 Select None (Audio / VOX) for a radio without supported CAT. Set frequency, RF power and VOX manually; audio routing is independent. RX uploads require known CAT dial frequency.
@@ -15,9 +23,9 @@ USB: FTX-1 PC identifies field head (5–10 W per CAT manual) or SPA-1 (5–100 
 
 ## Offline demo mode (0.1.5)
 
-Fresh installations open in Demo Mode; existing configured stations retain live mode. Use Settings to switch modes. No radio, microphone permission, location, account or Internet connection is required. RX generates a deterministic WSPR test waveform locally, displays its spectrum and passes the equivalent complex baseband signal to the packaged native wsprd decoder. TX generates PCM in memory without playing it or keying a radio. Example remote reports are explicitly marked as examples. No demo spots are uploaded or queried. Live station configuration is not overwritten. The demo has English, German and French text.
+Fresh installations open in Demo Mode; existing configured stations retain live mode. Use Settings to switch modes. No radio, microphone permission, location, account or Internet connection is required. RX generates a deterministic WSPR test waveform locally, displays its spectrum and passes the equivalent complex baseband signal to the packaged native wsprd decoder. TX generates PCM in memory; as of 0.1.7 it plays via the built-in speaker without keying a radio. Example remote reports are explicitly marked as examples. No demo spots are uploaded or queried. Live station configuration is not overwritten. The demo has English, German and French text.
 
-Google Play review: open RX, run/replay the demo and inspect the decoded message; swipe to TX to generate sample audio; Settings switches back to live radio operation. No hardware or credentials are needed in the demo.
+Google Play review: open RX, run/replay the demo and inspect the decoded message; swipe to TX to play sample audio; Settings switches back to live radio operation. No hardware or credentials are needed in the demo.
 
 Privacy notice source: [docs/privacy.html](docs/privacy.html). Before store submission, enable GitHub Pages from main /docs, verify the HTTPS address and complete the privacy contact and legal details.
 
@@ -47,7 +55,7 @@ The TX tab shows remote reception reports from WSPRnet via the public HTTPS inte
 
 ## USB CAT frequency monitor (0.0.12)
 
-In Settings, select the radio and baud rate, connect a USB data cable and tap **Read VFO via USB**. Approve USB access, turn the dial and compare the displayed frequency in Hz. CAT remains visible on the TX and RX tabs. The app closes the port in the background. Reconnect manually after unplugging.
+In Settings, select the radio and baud rate, connect a USB data cable and allow automatic CAT connection (or tap **Retry CAT connection** if needed). Approve USB access, turn the dial and compare the displayed frequency in Hz. CAT remains visible on the TX and RX tabs. The app closes the port in the background. Reconnect manually after unplugging.
 
 | Radio | Connector and serial port | Defaults | Query |
 | --- | --- | --- | --- |
