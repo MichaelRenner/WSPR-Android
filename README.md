@@ -5,6 +5,14 @@ For the 0.1.2 network CAT, WSPRnet RX upload, display controls and Linux setup, 
 
 Version 0.1.2 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
+## Offline demo mode (0.1.5)
+
+Fresh installations open in Demo Mode; existing configured stations retain live mode. Use Settings to switch modes. No radio, microphone permission, location, account or Internet connection is required. RX generates a deterministic WSPR test waveform locally, displays its spectrum and passes the equivalent complex baseband signal to the packaged native wsprd decoder. TX generates PCM in memory without playing it or keying a radio. Example remote reports are explicitly marked as examples. No demo spots are uploaded or queried. Live station configuration is not overwritten. The demo has English, German and French text.
+
+Google Play review: open RX, run/replay the demo and inspect the decoded message; swipe to TX to generate sample audio; Settings switches back to live radio operation. No hardware or credentials are needed in the demo.
+
+Privacy notice source: [docs/privacy.html](docs/privacy.html). Before store submission, enable GitHub Pages from main /docs, verify the HTTPS address and complete the privacy contact and legal details.
+
 ## Install the test APK
 
 Open the [Android debug APK workflow](https://github.com/MichaelRenner/WSPR-Android/actions/workflows/android.yml), select a successful run for the desired branch and download **WSPR-Android-debug** under Artifacts. Extract the ZIP and open `app-debug.apk` on the phone, or install it from Linux with USB debugging enabled:

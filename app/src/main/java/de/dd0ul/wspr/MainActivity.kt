@@ -49,28 +49,43 @@ class MainActivity : ComponentActivity() {
     private lateinit var rx: RxController
     private lateinit var locator: LocatorController
     private lateinit var cat: CatController
-    private val reports = TxReports()
+    private lateinit var reports: TxReports
+    private var demo = false
     private lateinit var uploader: RxUploader
     private var foreground by mutableStateOf(false)
     override fun onResume() { super.onResume(); foreground = true }
-    override fun onStop() { cat.stop(); super.onStop() }
-    override fun onPause() { foreground = false; audio.stop(); rx.stop(); locator.cancel(); super.onPause() }
-    override fun onDestroy() { uploader.close(); reports.close(); cat.close(); rx.close(); audio.close(); super.onDestroy() }
+    override fun onStop() { if (!demo) cat.stop(); super.onStop() }
+    override fun onPause() { foreground = false; if (!demo) { audio.stop(); rx.stop(); locator.cancel() }; super.onPause() }
+    override fun onDestroy() { if (!demo) { uploader.close(); reports.close(); rx.close(); audio.close(); cat.close() }; super.onDestroy() }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val modePrefs = getSharedPreferences("wspr_mode", Context.MODE_PRIVATE)
+        val newInstall = !getSharedPreferences("station", Context.MODE_PRIVATE).contains("call")
+        demo = modePrefs.getBoolean("demo", newInstall)
+        fun changeMode(value: Boolean) {
+            modePrefs.edit().putBoolean("demo", value).apply()
+            recreate()
+        }
+        if (demo) {
+            setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) {
+                DemoScreen(foreground, onLive = { changeMode(false) })
+            } }
+            return
+        }
         val store = StationStore(this)
+        reports = TxReports()
         cat = CatController(this)
         uploader = RxUploader(this)
         rx = RxController(this).apply { onDecoded = uploader::enqueue }
         audio = AudioController(this, cat, rx::suspendForPlayback, reports::completed)
         locator = LocatorController(this)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat, foreground, reports, uploader) } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat, foreground, reports, uploader) { changeMode(true) } } }
     }
 }
 
-@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: CatController, foreground: Boolean, reports: TxReports, uploader: RxUploader) {
+@Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: CatController, foreground: Boolean, reports: TxReports, uploader: RxUploader, onDemo: () -> Unit) {
     var s by remember { mutableStateOf(store.load()) }
     fun update(next: Station) { if (next.copy(level = s.level) != s) { audio.stop() }; if (next.input != s.input || next.frequency != s.frequency) rx.stop(); if (next.level != s.level) audio.setLevel(next.level); s = next; store.save(next) }
     val context = LocalContext.current
@@ -292,6 +307,10 @@ class MainActivity : ComponentActivity() {
 
                     }
                     2 -> {
+                        OutlinedButton(onClick = onDemo, enabled = !audio.active && !cat.tuning && !cat.releaseWarning, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_enter)) }
+                        Text(ui(R.string.demo_description))
+                        PrivacyLink(ui)
+                        HorizontalDivider()
                         Text(ui(R.string.wspr_language), style = MaterialTheme.typography.titleLarge)
                         val languages = listOf(ui(R.string.wspr_system_language), "Deutsch", "English", "Français")
                         Choice(languages[languageCodes.indexOf(language)], languages) { label ->
@@ -423,7 +442,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
 }
 
-@Composable private fun Waterfall(rows: List<FloatArray>, center: Int, gain: Float, black: Float) {
+@Composable internal fun Waterfall(rows: List<FloatArray>, center: Int, gain: Float, black: Float) {
     Canvas(Modifier.fillMaxWidth().height(260.dp)) {
         drawRect(Color(0xFF071525))
         val h = size.height / RxSpectrum.HISTORY_ROWS.toFloat()

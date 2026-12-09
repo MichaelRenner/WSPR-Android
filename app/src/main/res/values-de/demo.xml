@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_title">Demo-Modus</string>
+    <string name="demo_enter">Demo-Modus öffnen</string>
+    <string name="demo_description">Offline-Demo mit künstlichen Signalen. Kein Funkgerät, Mikrofon, Standortzugriff, Audioausgabe oder Spot-Upload.</string>
+    <string name="demo_exit">Zum echten Funkbetrieb wechseln</string>
+    <string name="demo_generate">WSPR-Audio im Speicher erzeugen</string>
+    <string name="demo_pcm">%1$d PCM-Samples erzeugt, %2$.1f Sekunden; kein Audio abgespielt.</string>
+    <string name="demo_reports">Beispiel-Empfangsberichte (nicht gemessen)</string>
+    <string name="demo_rx">Lokales Testsignal · echte native Dekodierung</string>
+    <string name="demo_replay">Testsignal erneut dekodieren</string>
+    <string name="demo_error">Demo-Erzeugung oder Dekodierung fehlgeschlagen. Keine Ergebnisse werden erfunden.</string>
+    <string name="demo_privacy">Datenschutzerklärung</string>
+</resources>
