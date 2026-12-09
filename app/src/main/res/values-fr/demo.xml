@@ -2,7 +2,7 @@
 <resources>
     <string name="demo_title">Mode démo</string>
     <string name="demo_enter">Ouvrir le mode démo</string>
-    <string name="demo_description">Signaux synthétiques uniquement. Sans radio, microphone, localisation ni envoi de spots. TX par le haut-parleur du téléphone uniquement.</string>
+    <string name="demo_description">Signaux synthétiques uniquement. Sans CAT, microphone, localisation ni envoi de spots. TX utilise la sortie média Android. Déconnecter l’audio radio ou désactiver le VOX avant lecture.</string>
     <string name="demo_exit">Passer au mode radio réel</string>
     <string name="demo_generate">Lire la démo WSPR</string>
     <string name="demo_reports">Exemples de rapports de réception (non mesurés)</string>
@@ -10,10 +10,10 @@
     <string name="demo_replay">Relancer le signal de test</string>
     <string name="demo_error">Échec de la génération ou du décodage. Aucun résultat fictif ajouté.</string>
     <string name="demo_privacy">Politique de confidentialité</string>
-    <string name="demo_banner">SIMULATION · AUCUNE ÉMISSION RADIO</string>
-    <string name="demo_tx_duration">Créneau de 120 secondes : 110,6 secondes WSPR à vitesse réelle, puis silence. Haut-parleur intégré uniquement.</string>
+    <string name="demo_banner">SIMULATION · SANS COMMANDE CAT</string>
+    <string name="demo_tx_duration">Créneau de 120 secondes : 110,6 secondes WSPR à vitesse réelle, puis silence. Android choisit la sortie média.</string>
     <string name="demo_tx_done">Créneau démo de 120 secondes terminé.</string>
-    <string name="demo_speaker_error">Haut-parleur intégré indisponible ou lecture interrompue. Aucune autre sortie audio sélectionnée.</string>
+    <string name="demo_speaker_error">Impossible de lire la démo audio. Vérifier la sortie média Android et le volume.</string>
     <string name="demo_rx_speed">Accéléré 12 fois : 120 secondes RX en 10 secondes, puis décodage réel.</string>
     <string name="demo_elapsed">%1$d / %2$d s du créneau WSPR</string>
     <string name="demo_close">Fermer</string>

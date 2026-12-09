@@ -25,11 +25,10 @@ import java.io.File
 import java.util.Locale
 
 @Composable internal fun PrivacyLink(ui: UiText) {
-    val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }) { Text(ui(R.string.demo_privacy)) }
     if (open) {
-        val html = remember(context) { context.assets.open("privacy.html").bufferedReader().use { it.readText() } }
+        val initialUrl = PrivacyLanguage.url(ui.language)
         AlertDialog(onDismissRequest = { open = false }, title = { Text(ui(R.string.demo_privacy)) },
             text = {
                 AndroidView(factory = { ctx ->
@@ -39,9 +38,9 @@ import java.util.Locale
                         settings.allowContentAccess = false
                         settings.blockNetworkLoads = true
                         webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = !PrivacyLanguage.allowed(request.url.toString())
                         }
-                        loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                        loadUrl(initialUrl)
                     }
                 }, modifier = Modifier.fillMaxWidth().height(440.dp),
                     onRelease = { it.destroy() }, update = {})

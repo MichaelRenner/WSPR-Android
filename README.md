@@ -5,7 +5,11 @@ For the 0.1.2 network CAT, WSPRnet RX upload, display controls and Linux setup, 
 
 Version 0.1.2 (experimental branch) — Timed WSPR TX and native wsprd RX integration. Android 10+, Kotlin, Jetpack Compose. GPL-3.0-only.
 
-## Demo playback and automatic CAT connection (0.1.7)
+## Demo audio and privacy language (0.1.8)
+
+Demo TX writes a temporary standard 48 kHz mono PCM WAV and plays it with Android MediaPlayer using the normal media output and media volume. No route is forced; no CAT is used. Disconnect any radio audio interface or disable VOX before demo playback, because Android may choose an external audio output. The 120-second slot, Stop, progress and lifecycle cancellation remain unchanged. The temporary WAV is removed after playback or cancellation. The offline privacy dialog opens directly at the selected app language (English fallback), with language anchor links available.
+
+## Demo playback and automatic CAT connection (0.1.7; speaker routing superseded in 0.1.8)
 
 Demo TX plays a complete 120-second slot at the real WSPR rate: 1 second silent pre-roll, 110.592 seconds of modulation and trailing silence. The player requests the built-in speaker and checks the actual route before unmuting; it stops if routing changes, the user stops playback, leaves TX, or backgrounds the activity. No CAT or audio output to a selected radio is used. RX displays a full 120-second synthetic slot in a clearly labelled 10-second accelerated waterfall, then performs native decoding. A persistent amber banner marks simulation.
 
@@ -23,7 +27,7 @@ USB: FTX-1 PC identifies field head (5–10 W per CAT manual) or SPA-1 (5–100 
 
 ## Offline demo mode (0.1.5)
 
-Fresh installations open in Demo Mode; existing configured stations retain live mode. Use Settings to switch modes. No radio, microphone permission, location, account or Internet connection is required. RX generates a deterministic WSPR test waveform locally, displays its spectrum and passes the equivalent complex baseband signal to the packaged native wsprd decoder. TX generates PCM in memory; as of 0.1.7 it plays via the built-in speaker without keying a radio. Example remote reports are explicitly marked as examples. No demo spots are uploaded or queried. Live station configuration is not overwritten. The demo has English, German and French text.
+Fresh installations open in Demo Mode; existing configured stations retain live mode. Use Settings to switch modes. No radio, microphone permission, location, account or Internet connection is required. RX generates a deterministic WSPR test waveform locally, displays its spectrum and passes the equivalent complex baseband signal to the packaged native wsprd decoder. TX generates PCM in memory; as of 0.1.8 it plays via the Android media output without CAT commands. Example remote reports are explicitly marked as examples. No demo spots are uploaded or queried. Live station configuration is not overwritten. The demo has English, German and French text.
 
 Google Play review: open RX, run/replay the demo and inspect the decoded message; swipe to TX to play sample audio; Settings switches back to live radio operation. No hardware or credentials are needed in the demo.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8 (CI/device validation pending)
+- Use Android MediaPlayer with ordinary media routing for demo TX instead of mandatory speaker verification; temporary standard PCM WAV, full slot and progress retained.
+- Offline privacy notice opens at the app language anchor, including language links.
+
 ## 0.1.7 (CI/device validation pending)
 - Real-time 120-second demo TX slot with built-in speaker routing verification, stop and progress; no radio CAT.
 - Clearly marked 12x accelerated RX waterfall, native decode after the 10-second preview; persistent demo banner.
