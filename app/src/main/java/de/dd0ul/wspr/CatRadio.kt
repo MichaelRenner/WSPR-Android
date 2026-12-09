@@ -3,9 +3,11 @@ package de.dd0ul.wspr
 internal enum class CatRadio(val label: String, val baud: Int, val port: Int) {
     FTX1("Yaesu FTX-1", 38400, 0),
     X6100("Xiegu X6100", 19200, 1),
-    TS480("Kenwood TS-480HX / TS-480SAT", 9600, 0);
+    TS480("Kenwood TS-480HX / TS-480SAT", 9600, 0),
+    FT897("Yaesu FT-897", 4800, 0);
 
     val query: ByteArray get() = when (this) {
+        FT897 -> Ft897.command(0x03)
         TS480 -> "IF;".toByteArray(Charsets.US_ASCII)
         FTX1 -> "FA;".toByteArray(Charsets.US_ASCII)
         X6100 -> byteArrayOf(0xfe.toByte(), 0xfe.toByte(), 0xa4.toByte(), 0xe0.toByte(), 3, 0xfd.toByte())
@@ -13,6 +15,7 @@ internal enum class CatRadio(val label: String, val baud: Int, val port: Int) {
 
     // Only accept a complete reply to the frequency query. CI-V can echo requests.
     fun frequency(data: ByteArray): Long? {
+        if (this == FT897) return Ft897.frequency(data)
         if (this == TS480) {
             return kenwoodReply.findAll(data.toString(Charsets.US_ASCII)).lastOrNull()
                 ?.groupValues?.get(1)?.toLong()?.takeIf { it > 0 }
