@@ -342,7 +342,8 @@ class MainActivity : ComponentActivity() {
                                 Text(ui(R.string.ptt_enable))
                             }
                         }
-                        val rates = if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
+                        val rates = if (cat.radio == CatRadio.FT897) listOf(4800, 9600, 38400)
+                            else if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else listOf(4800, 9600, 19200, 38400, 115200)
                         Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
                         }
