@@ -10,7 +10,7 @@ internal data class Dial(val band: String, val hz: Long) {
             Dial("40 m", 7038600), Dial("30 m", 10138700), Dial("20 m", 14095600),
             Dial("17 m", 18104600), Dial("15 m", 21094600), Dial("12 m", 24924600),
             Dial("10 m", 28124600), Dial("6 m", 50293000), Dial("2 m", 144489000), Dial("70 cm", 432300000))
-        fun forRadio(model: CatRadio) = all.filter { model == CatRadio.FTX1 || it.hz < 54000000 }
+        fun forRadio(model: CatRadio) = all.filter { model == CatRadio.FTX1 || model == CatRadio.FT897 || it.hz < 54000000 }
     }
 }
 
@@ -41,6 +41,19 @@ internal class DialTuner(private val send: (ByteArray) -> Unit, private val read
     fun tune(model: CatRadio, dial: Dial) {
         require(dial in Dial.forRadio(model))
         when (model) {
+            CatRadio.FT897 -> {
+                fun set(bytes: ByteArray) {
+                    send(bytes)
+                    readUntil { it.size == 1 && it[0] == 0.toByte() }
+                }
+                set(Ft897.command(0x82))
+                set(Ft897.command(0x85))
+                set(Ft897.setFrequency(dial.hz))
+                set(Ft897.command(0x07, 1))
+                send(model.query)
+                readUntil { Ft897.frequency(it) == dial.hz && it[4] == 1.toByte() }
+                return
+            }
             CatRadio.FTX1 -> {
                 setting("VS0;", "VS;")
                 setting("ST0;", "ST;")
