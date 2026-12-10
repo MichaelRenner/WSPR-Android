@@ -11,8 +11,8 @@
     <string name="demo_error">Échec de la génération ou du décodage. Aucun résultat fictif ajouté.</string>
     <string name="demo_privacy">Politique de confidentialité</string>
     <string name="demo_banner">SIMULATION · SANS COMMANDE CAT</string>
-    <string name="demo_tx_duration">Créneau de 120 secondes : 110,6 secondes WSPR à vitesse réelle, puis silence. Android choisit la sortie média.</string>
-    <string name="demo_tx_done">Créneau démo de 120 secondes terminé.</string>
+    <string name="demo_tx_duration">Accéléré 12 fois : créneau TX de 120 secondes présenté en 10 secondes. Audio : extrait à vitesse réelle, pas un message WSPR complet. Android choisit la sortie média.</string>
+    <string name="demo_tx_done">Démo TX de 10 secondes terminée.</string>
     <string name="demo_speaker_error">Impossible de lire la démo audio. Vérifier la sortie média Android et le volume.</string>
     <string name="demo_rx_speed">Accéléré 12 fois : 120 secondes RX en 10 secondes, puis décodage réel.</string>
     <string name="demo_elapsed">%1$d / %2$d s du créneau WSPR</string>

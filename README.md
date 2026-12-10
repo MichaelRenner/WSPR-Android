@@ -2,6 +2,8 @@
 
 **Weak Signal Propagation Reporter on your Android phone or tablet.**
 
+Current development version: **0.2**. Android 10 or later.
+
 Developed by **DD0UL Digital Radio Labs**, WSPR for Android turns an Android device into the digital signal processing and control interface of an amateur radio WSPR station. Generate WSPR signals, decode received transmissions, observe propagation and control compatible transceivers without a dedicated desktop computer.
 
 WSPR is a weak-signal digital mode designed to investigate radio propagation. Stations exchange compact messages containing callsign, locator and transmitter power in synchronized two-minute time slots.
@@ -28,7 +30,8 @@ The phone generates and processes audio; it does not itself transmit amateur rad
 - Online reception reports for your own transmissions via wspr.live.
 - Manual Maidenhead locator entry or location-assisted calculation.
 - Persistent station preferences, adjustable waterfall display and English, German and French interfaces.
-- Offline demonstration without a radio or account.
+- Offline demonstration without a radio or account: 10-second RX and TX previews, clearly labelled as simulations.
+- Optional RF power synchronization, automatic CAT connection and manual audio/VOX operation.
 
 ## Requirements and supported hardware
 
@@ -68,11 +71,17 @@ adb -d install -r "$apkdir/app-debug.apk"
 
 Updates require compatible signing keys. Uninstalling the app removes its settings. Google Play and F-Droid distribution are planned, not currently advertised as available.
 
+## Screenshots
+
+Screenshots of version 0.2 with a Yaesu FTX-1 are planned. The user guide below describes both live operation and the hardware-free demo.
+
+<!-- Screenshot gallery: add actual screenshots after device testing. Suggested filenames in docs/screenshots/: demo-rx.png, demo-tx.png, live-rx.png, live-tx.png, live-tx-reports.png, settings-cat.png, settings-audio.png. Do not insert image links until files exist. -->
+
 ## Quick start: try the demo
 
 Fresh installations open in Demo Mode. Existing configured stations retain live mode. Open RX to run or replay a locally generated WSPR test signal and inspect the waterfall and decoded message. Open TX to explore signal generation. Demo reports are examples, not real on-air reception reports.
 
-The RX demo shows 120 seconds of synthetic input in a labelled 10-second preview, followed by real native decoding. TX plays the full 120-second slot via the normal Android media output. Disconnect radio audio or disable VOX before playback. No CAT commands, microphone permission, location, account, Internet or spot uploads are needed. A persistent demo banner identifies the simulation. Settings switches to live operation; Privacy policy opens the bundled offline document at the selected language.
+The RX demo shows 120 seconds of synthetic input in a labelled 10-second preview, followed by real native decoding. The TX demo also visualizes a 120-second slot in 10 seconds, with a real-pitch audio excerpt played through the normal Android media output. The excerpt is not a complete decodable WSPR message. Actual live WSPR timing is unchanged. Disconnect radio audio or disable VOX before playback. No CAT commands, microphone permission, location, account, Internet or spot uploads are needed. A persistent demo banner identifies the simulation. Settings switches to live operation; Privacy policy opens the bundled offline document at the selected language.
 
 ## Quick start: receive real signals
 
@@ -105,9 +114,9 @@ WSPR transmissions start on even UTC minutes and last approximately 111 seconds.
 
 ### Direct USB CAT
 
-In Settings select the radio profile and matching serial parameters, connect the USB data cable and establish the CAT connection. Approve Android USB access when prompted. Verify the displayed VFO frequency before selecting a WSPR band or enabling PTT.
+In Settings select USB CAT, the radio profile and matching serial parameters, then connect the USB data cable. CAT connects automatically when possible; use Retry CAT connection if needed. Approve Android USB access when prompted. Verify the displayed VFO frequency before selecting a WSPR band or enabling PTT.
 
-For the FTX-1, match CAT-1 RATE and use one stop bit. The TS-480 uses menu 56 (4800 baud requires two stop bits); the X6100 profile uses CI-V address A4.
+For the FTX-1, match CAT-1 RATE (normally 38400 baud) and use one stop bit. Select the radio USB audio input and output in Settings. Verify VFO readback, then select a WSPR band and confirm USB mode. Enable optional CAT PTT only if needed. If using RF power synchronization, confirm the read-back setpoint before arming TX. The TS-480 uses menu 56 (4800 baud requires two stop bits); the X6100 profile uses CI-V address A4.
 
 Band changes are manual and available while TX is disarmed. The app verifies frequency readback and restarts reception after tuning. Audio routing remains separately configurable.
 
@@ -139,7 +148,7 @@ Audio is not uploaded. Online reporting requires Internet access. The app can ge
 
 Station and audio preferences are stored locally. Location access is used for locator calculation when requested. Online report queries and optional reception uploads exchange station identifiers, timing and reception information with the relevant services. WSPRnet reports are public.
 
-See the [privacy notice](docs/privacy.html) for further information.
+Open **Privacy policy** in the app to read the bundled notice in English, German or French, or see the [privacy notice source](docs/privacy.html). Public Pages publication and final privacy contact details must be confirmed before store submission.
 
 ## Build from source
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2
+- Shorten demo TX to a 10-second preview, matching RX. Simulated 120-second progress, original-pitch audio excerpt via Android media output, no change to live WSPR timing.
+- Update English, German and French UI version and demo explanations.
+- Update the user-oriented README for the integrated hardware profiles, demo, CAT and privacy features. Screenshot gallery awaits real device images.
+- Add a unit test for TX preview duration and waveform consistency. CI/device validation pending.
+
 ## 0.1.11 (integrated main)
 - Combine all outstanding branches: FT-897, Icom profiles, direct TH-D74/D75 USB and RX-only protection, USB attachment registration, CAT None/VOX, RF power synchronization, 10-second RX demo, 120-second Android media TX and localized offline privacy notice. Build and integrated hardware validation pending.
 

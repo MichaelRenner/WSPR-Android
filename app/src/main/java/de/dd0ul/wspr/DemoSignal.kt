@@ -11,11 +11,30 @@ internal object DemoSignal {
     const val DIAL = 14095600L
     const val SLOT_SECONDS = 120
     const val RX_PREVIEW_MS = 10000L
+    const val TX_PREVIEW_MS = 10000L
     const val TX_TONE = 1558
     /** One second of silence, 110.592 s WSPR, then silence to the end of the slot. */
     fun txSlot(cancelled: () -> Boolean = { false }): ShortArray {
         val signal = WsprAudio.pcm(WsprEncoder.encode(MESSAGE), TX_TONE, cancelled)
         return ShortArray(WsprAudio.RATE * SLOT_SECONDS).also { signal.copyInto(it, WsprAudio.RATE) }
+    }
+    /** Ten seconds of real-pitch WSPR audio, not a complete decodable frame. Demo only. */
+    fun txPreview(cancelled: () -> Boolean = { false }): ShortArray {
+        val count = (WsprAudio.RATE * TX_PREVIEW_MS / 1000).toInt()
+        val symbols = WsprEncoder.encode(MESSAGE)
+        val output = ShortArray(count)
+        var phase = 0.0
+        for (i in output.indices) {
+            if (i % 1024 == 0) check(!cancelled())
+            val symbol = symbols[i / WsprAudio.SAMPLES_PER_SYMBOL]
+            val step = 2 * PI * (TX_TONE + symbol * WsprAudio.SPACING) / WsprAudio.RATE
+            // Brief edge fade prevents clicks when the excerpt starts and stops.
+            val gain = minOf(1.0, i / 480.0, (output.lastIndex - i) / 480.0)
+            output[i] = (sin(phase) * 32767 * gain).toInt().toShort()
+            phase += step
+            if (phase >= 2 * PI) phase -= 2 * PI
+        }
+        return output
     }
     fun visibleRows(elapsedMs: Long, totalRows: Int): Int =
         (elapsedMs.coerceIn(0, RX_PREVIEW_MS) * totalRows / RX_PREVIEW_MS).toInt()

@@ -19,7 +19,7 @@ internal class DemoSpeaker(context: Context) {
         try {
             withContext(Dispatchers.IO) {
                 val job = currentCoroutineContext()
-                DemoWave.write(file, DemoSignal.txSlot { !job.isActive }) { !job.isActive }
+                DemoWave.write(file, DemoSignal.txPreview { !job.isActive }) { !job.isActive }
             }
             currentCoroutineContext().ensureActive()
             val media = MediaPlayer()
@@ -43,8 +43,8 @@ internal class DemoSpeaker(context: Context) {
                     currentCoroutineContext().ensureActive()
                     if (player !== media) throw CancellationException("Demo stopped")
                     failure?.let { throw IOException(it) }
-                    progress((media.currentPosition / 120000f).coerceIn(0f, 1f))
-                    if (SystemClock.elapsedRealtime() - started > 130000) throw IOException("Demo audio timeout")
+                    progress((media.currentPosition / DemoSignal.TX_PREVIEW_MS.toFloat()).coerceIn(0f, 1f))
+                    if (SystemClock.elapsedRealtime() - started > DemoSignal.TX_PREVIEW_MS + 10000L) throw IOException("Demo audio timeout")
                     delay(100)
                 }
                 failure?.let { throw IOException(it) }

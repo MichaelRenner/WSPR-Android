@@ -11,8 +11,8 @@
     <string name="demo_error">Demo generation or decoding failed. No results are fabricated.</string>
     <string name="demo_privacy">Privacy policy</string>
     <string name="demo_banner">SIMULATION · NO CAT CONTROL</string>
-    <string name="demo_tx_duration">120-second slot: 110.6 seconds of WSPR audio at original speed, plus silence. Android selects the media output.</string>
-    <string name="demo_tx_done">120-second demo slot complete.</string>
+    <string name="demo_tx_duration">12× accelerated: 120-second TX slot shown in 10 seconds. Audio is a real-speed excerpt, not a complete WSPR message. Android selects the media output.</string>
+    <string name="demo_tx_done">10-second TX demo complete.</string>
     <string name="demo_speaker_error">Demo audio could not be played. Check the Android media output and volume.</string>
     <string name="demo_rx_speed">12× accelerated: 120 seconds of RX shown in 10 seconds, then real decoding.</string>
     <string name="demo_elapsed">%1$d / %2$d s of WSPR slot</string>

@@ -11,8 +11,8 @@
     <string name="demo_error">Demo-Erzeugung oder Dekodierung fehlgeschlagen. Keine Ergebnisse werden erfunden.</string>
     <string name="demo_privacy">Datenschutzerklärung</string>
     <string name="demo_banner">SIMULATION · KEINE CAT-STEUERUNG</string>
-    <string name="demo_tx_duration">120-Sekunden-Zeitfenster: 110,6 Sekunden WSPR-Audio in Originalgeschwindigkeit plus Stille. Android wählt die Medienausgabe.</string>
-    <string name="demo_tx_done">120-Sekunden-Demo abgeschlossen.</string>
+    <string name="demo_tx_duration">12-fach beschleunigt: 120 Sekunden TX in 10 Sekunden angezeigt. Audio ist ein Ausschnitt in Originalgeschwindigkeit, keine vollständige WSPR-Nachricht. Android wählt die Medienausgabe.</string>
+    <string name="demo_tx_done">10-Sekunden-TX-Demo abgeschlossen.</string>
     <string name="demo_speaker_error">Demo-Audio konnte nicht abgespielt werden. Android-Medienausgabe und Lautstärke prüfen.</string>
     <string name="demo_rx_speed">12-fach beschleunigt: 120 Sekunden RX in 10 Sekunden angezeigt, danach echte Dekodierung.</string>
     <string name="demo_elapsed">%1$d / %2$d s des WSPR-Zeitfensters</string>
