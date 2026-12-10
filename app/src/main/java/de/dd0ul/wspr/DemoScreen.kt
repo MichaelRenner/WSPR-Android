@@ -80,7 +80,14 @@ import java.util.Locale
         catch (_: Exception) { txError = true }
         finally { txBusy = false }
     }
-    Scaffold(bottomBar = {
+    Scaffold(topBar = {
+        Surface(color = androidx.compose.ui.graphics.Color(0xFFB45309)) {
+            Text(ui(R.string.demo_title), color = androidx.compose.ui.graphics.Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }, bottomBar = {
         Surface(tonalElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)) {
                 listOf("TX", "RX", "⚙").forEachIndexed { index, label ->
@@ -98,7 +105,6 @@ import java.util.Locale
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-                Text(ui(R.string.demo_title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                 Text(ui(R.string.demo_description))
                 HorizontalDivider()
                 when (page) {
