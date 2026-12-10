@@ -1,8 +1,10 @@
 # WSPR for Android
 
+**English** | [Deutsch](README.de.md) | [Français](README.fr.md)
+
 **Weak Signal Propagation Reporter on your Android phone or tablet.**
 
-Current development version: **0.2.1**. Android 10 or later.
+Current development version: **0.2.2**. Android 10 or later.
 
 Developed by **DD0UL Digital Radio Labs**, WSPR for Android turns an Android device into the digital signal processing and control interface of an amateur radio WSPR station. Generate WSPR signals, decode received transmissions, observe propagation and control compatible transceivers without a dedicated desktop computer.
 
