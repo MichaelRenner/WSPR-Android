@@ -65,7 +65,10 @@ class MainActivity : ComponentActivity() {
         val modePrefs = getSharedPreferences("wspr_mode", Context.MODE_PRIVATE)
         val newInstall = !getSharedPreferences("station", Context.MODE_PRIVATE).contains("call")
         demo = modePrefs.getBoolean("demo", newInstall)
+        val splashPrefs = getSharedPreferences("wspr_splash", Context.MODE_PRIVATE)
+        val showSplash = savedInstanceState == null && !intent.getBooleanExtra("skip_splash_recreate", false) && (!splashPrefs.getBoolean("seen", false) || splashPrefs.getBoolean("enabled", false))
         fun changeMode(value: Boolean) {
+            intent.putExtra("skip_splash_recreate", true)
             modePrefs.edit().putBoolean("demo", value).apply()
             recreate()
         }
@@ -73,7 +76,7 @@ class MainActivity : ComponentActivity() {
             val speaker = DemoSpeaker(this)
             demoSpeaker = speaker
             setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) {
-                DemoScreen(foreground, speaker, onLive = { changeMode(false) })
+                StartupSplash(showSplash) { DemoScreen(foreground, speaker, onLive = { changeMode(false) }) }
             } }
             return
         }
@@ -84,7 +87,7 @@ class MainActivity : ComponentActivity() {
         rx = RxController(this).apply { onDecoded = uploader::enqueue }
         audio = AudioController(this, cat, rx::suspendForPlayback, reports::completed)
         locator = LocatorController(this)
-        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { Screen(store, audio, locator, rx, cat, foreground, reports, uploader) { changeMode(true) } } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF69D3BC))) { StartupSplash(showSplash) { Screen(store, audio, locator, rx, cat, foreground, reports, uploader) { changeMode(true) } } } }
     }
 }
 
@@ -355,6 +358,7 @@ class MainActivity : ComponentActivity() {
                         OutlinedButton(onClick = onDemo, enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_enter)) }
                         Text(ui(R.string.demo_description))
                         PrivacyLink(ui)
+                        SplashSetting(ui.language)
                         HorizontalDivider()
                         Text(ui(R.string.wspr_language), style = MaterialTheme.typography.titleLarge)
                         val languages = listOf(ui(R.string.wspr_system_language), "Deutsch", "English", "Français")

@@ -187,6 +187,7 @@ import java.util.Locale
                         } }
                         OutlinedButton(onClick = { speaker.stop(); onLive() }, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_exit)) }
                         PrivacyLink(ui)
+                        SplashSetting(ui.language)
                     }
                 }
             }
