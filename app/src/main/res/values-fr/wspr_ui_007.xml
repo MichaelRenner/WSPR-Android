@@ -3,7 +3,7 @@
     <string name="wspr_settings">Paramètres</string>
     <string name="wspr_language">Langue</string>
     <string name="wspr_system_language">Langue du système</string>
-    <string name="wspr_version">v0.2 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.2.1 · WSPR TX / RX</string>
     <string name="wspr_start_tx">DÉMARRER TX</string>
     <string name="wspr_stop">ARRÊTER</string>
     <string name="wspr_test_tone">Tonalité de test</string>
@@ -30,7 +30,7 @@
     <string name="wspr_unknown_error">Erreur inconnue</string>
     <string name="wspr_fsk_info">4-FSK · espacement de 1,46484375 Hz · 110,592 s</string>
     <string name="wspr_hash_hint">Le récepteur doit déjà connaître le hachage de l’indicatif.</string>
-    <string name="wspr_tx_hint">TX à chaque minute UTC paire + 1 s. Auto alterne après chaque émission terminée en mode répétition. Une émission unique envoie le premier message. Garder l’application au premier plan. PTT CAT en option sur le FTX-1.</string>
+    <string name="wspr_tx_hint">Premier TX au prochain créneau UTC disponible, quelle que soit la probabilité. Les créneaux suivants sont tirés au sort à l’avance. Auto alterne après les transmissions terminées. Garder l’application au premier plan.</string>
     <string name="wspr_receiver">Récepteur</string>
     <string name="wspr_input">Entrée : %1$s</string>
     <string name="wspr_start_rx">DÉMARRER RX</string>
@@ -120,4 +120,6 @@
     <string name="cat_handheld_hint">Sélectionner la bande B seule, VFO, démodulation USB, réglage fin et sortie AF. Choisir ensuite l’entrée audio USB de la radio.</string>
     <string name="cat_handheld_ready">Bande B : VFO / USB confirmé</string>
     <string name="cat_handheld_mode">Bande B : sélectionner VFO et USB</string>
+    <string name="wspr_possible_tx">Prochain TX possible : %1$s · %2$s s</string>
+    <string name="wspr_tx_preparing">Préparation du prochain TX…</string>
 </resources>

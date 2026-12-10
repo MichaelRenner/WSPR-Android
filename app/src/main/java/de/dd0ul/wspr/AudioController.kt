@@ -83,23 +83,21 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             if (device != null) check(t.setPreferredDevice(device)) { "Android rejected selected output" }
             expected = device?.id; confirmed = null
             t.addOnRoutingChangedListener(listener, handler)
-            target = WsprAudio.nextSlot(System.currentTimeMillis() + 1500)
+            val plan = TxPolicy.plan(WsprAudio.nextSlot(System.currentTimeMillis() + 1500),
+                completed, station.repeat, station.txProbability)
+            target = plan.target
             nextTxSlot = target
+            val previousSkips = skipped
             status = "Waiting for UTC slot: $message"
             val run = object : Runnable {
                 override fun run() {
                     if (!armed || track !== t) return
-                    val remaining = target - 1000 - System.currentTimeMillis()
+                    val now = System.currentTimeMillis()
+                    val elapsed = previousSkips + plan.elapsedSkips(now)
+                    if (elapsed > skipped) skipped = elapsed
+                    val remaining = target - 1000 - now
                     if (remaining > 0) { handler.postDelayed(this, minOf(remaining, 100)); return }
                     if (remaining < -250) { stop("Missed UTC slot; arm again"); return }
-                    if (station.repeat && !TxPolicy.shouldTransmit(station.txProbability, kotlin.random.Random.nextInt(100))) {
-                        skipped++
-                        target = WsprAudio.nextSlot(System.currentTimeMillis() + 1500)
-                        nextTxSlot = target
-                        status = "Slot skipped (TX probability: ${station.txProbability}%); next message: $message"
-                        handler.postDelayed(this, 100)
-                        return
-                    }
                     if (!cat.powerReady(station.power) || cat.releaseWarning) { stop("RF power or CAT release unconfirmed"); return }
                     try { txBand = ReportBand.at(cat.frequency); beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }

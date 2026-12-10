@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+- First armed transmission uses the next eligible slot irrespective of repeat probability. Preselect subsequent repeat slots using independent probability draws and show actual next-TX UTC/countdown. Count skipped slots only as they occur; retain live RX and all TX safety checks.
+- Add deterministic scheduler tests and localized idle/preparing status. Update README.
+
 ## 0.2
 - Shorten demo TX to a 10-second preview, matching RX. Simulated 120-second progress, original-pitch audio excerpt via Android media output, no change to live WSPR timing.
 - Update English, German and French UI version and demo explanations.

@@ -168,7 +168,10 @@ class MainActivity : ComponentActivity() {
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
-    val next = Instant.ofEpochMilli(audio.nextTxSlot ?: WsprAudio.nextSlot(now.toEpochMilli()))
+    val scheduledTx = audio.nextTxSlot?.let(Instant::ofEpochMilli)
+    val nextPossibleTx = Instant.ofEpochMilli(WsprAudio.nextSlot(now.toEpochMilli() + 1500))
+    val txCountdown = scheduledTx ?: nextPossibleTx
+    val txSeconds = ((txCountdown.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(0L) + 999L) / 1000L
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -216,7 +219,12 @@ class MainActivity : ComponentActivity() {
                 Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
                 Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
                 Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                Text(ui(R.string.wspr_next_tx, fmt.format(next), (next.epochSecond - now.epochSecond).toString()))
+                when {
+                    scheduledTx != null -> Text(ui(R.string.wspr_next_tx, fmt.format(scheduledTx), txSeconds.toString()))
+                    audio.playing -> Text(ui(R.string.wspr_transmitting))
+                    audio.active -> Text(ui(R.string.wspr_tx_preparing))
+                    else -> Text(ui(R.string.wspr_possible_tx, fmt.format(nextPossibleTx), txSeconds.toString()))
+                }
                 if (cat.releaseWarning) Text(ui(R.string.ptt_unconfirmed), color = MaterialTheme.colorScheme.error)
                 if (cat.active || page == 2) {
                     val hz = cat.frequency

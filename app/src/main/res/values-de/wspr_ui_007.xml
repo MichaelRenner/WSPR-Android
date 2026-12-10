@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.2 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.2.1 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -30,7 +30,7 @@
     <string name="wspr_unknown_error">Unbekannter Fehler</string>
     <string name="wspr_fsk_info">4-FSK · 1,46484375 Hz Tonabstand · 110,592 s</string>
     <string name="wspr_hash_hint">Der Empfänger muss den Rufzeichen-Hash bereits kennen.</string>
-    <string name="wspr_tx_hint">TX zur geraden UTC-Minute + 1 s. Auto wechselt im Wiederholmodus nach abgeschlossenen Sendungen. Einzel-TX sendet die erste Nachricht. App im Vordergrund lassen. Optionale CAT-PTT am FTX-1.</string>
+    <string name="wspr_tx_hint">Erster TX im nächsten verfügbaren UTC-Zeitfenster unabhängig von der Wahrscheinlichkeit. Weitere TX-Zeitfenster werden im Voraus ausgelost. Auto wechselt nach abgeschlossenen Aussendungen. App im Vordergrund lassen.</string>
     <string name="wspr_receiver">Empfänger</string>
     <string name="wspr_input">Eingang: %1$s</string>
     <string name="wspr_start_rx">RX STARTEN</string>
@@ -120,4 +120,6 @@
     <string name="cat_handheld_hint">Einzelband B, VFO, USB-Demodulation, Fine Tuning und AF-Audioausgabe wählen. USB-Audioeingang des Funkgeräts unten auswählen.</string>
     <string name="cat_handheld_ready">Band B: VFO / USB bestätigt</string>
     <string name="cat_handheld_mode">Band B: VFO und USB wählen</string>
+    <string name="wspr_possible_tx">Nächster möglicher TX: %1$s · %2$s s</string>
+    <string name="wspr_tx_preparing">TX-Zeitplan wird vorbereitet…</string>
 </resources>

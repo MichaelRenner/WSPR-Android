@@ -2,7 +2,7 @@
 
 **Weak Signal Propagation Reporter on your Android phone or tablet.**
 
-Current development version: **0.2**. Android 10 or later.
+Current development version: **0.2.1**. Android 10 or later.
 
 Developed by **DD0UL Digital Radio Labs**, WSPR for Android turns an Android device into the digital signal processing and control interface of an amateur radio WSPR station. Generate WSPR signals, decode received transmissions, observe propagation and control compatible transceivers without a dedicated desktop computer.
 
@@ -106,7 +106,7 @@ In Settings, select the language, audio input/output and optional radio control 
 
 Set the WSPR audio frequency and level. Start with low audio drive and verify clean modulation and actual RF output. Select USB or the appropriate USB data mode on the radio before transmitting; verify the mode even when using CAT.
 
-Start TX to arm a transmission for the next eligible slot. Enable Repeat and set a TX probability to interleave transmissions and reception. For example, 20% means an independent one-in-five chance per eligible slot, not a fixed transmission every fifth slot. Auto message mode alternates encoded messages after completed transmissions. STOP disarms scheduled TX and requests receive mode.
+Start TX to arm a transmission for the next technically available UTC slot, regardless of the configured probability. Enable Repeat and set a TX probability to interleave transmissions and reception. After the first transmission, future slots are drawn in advance using the configured independent probability (for example 20%, not a fixed every-fifth-slot schedule). Next TX displays the actual scheduled time and countdown; before arming, Next possible TX displays the next eligible slot. Skipped slots are counted when they start; RX continues while waiting. STOP followed by START TX starts a new session with a guaranteed first slot, subject to normal radio, audio and timing checks. Auto message mode alternates encoded messages after completed transmissions. STOP disarms scheduled TX and requests receive mode.
 
 WSPR transmissions start on even UTC minutes and last approximately 111 seconds. The TX and RX pages display the radio dial frequency when available. For example, a dial frequency of 144.489000 MHz and a lowest audio tone of 1500 Hz correspond to 144.490500 MHz RF in USB. Check local band plans and operating privileges before transmitting.
 
