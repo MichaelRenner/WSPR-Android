@@ -73,9 +73,27 @@ Updates require compatible signing keys. Uninstalling the app removes its settin
 
 ## Screenshots
 
-Screenshots of version 0.2 with a Yaesu FTX-1 are planned. The user guide below describes both live operation and the hardware-free demo.
+Actual screenshots from version 0.2. Blurred placeholders are explicitly marked and will be replaced after further hardware testing.
 
-<!-- Screenshot gallery: add actual screenshots after device testing. Suggested filenames in docs/screenshots/: demo-rx.png, demo-tx.png, live-rx.png, live-tx.png, live-tx-reports.png, settings-cat.png, settings-audio.png. Do not insert image links until files exist. -->
+| Demo RX | Demo TX | Live RX |
+| --- | --- | --- |
+| <img src="docs/screenshots/demo-rx.png" width="230" alt="Demo RX"> | <img src="docs/screenshots/demo-tx.png" width="230" alt="Demo TX"> | <img src="docs/screenshots/live-rx.png" width="230" alt="Live RX"> |
+| Accelerated synthetic reception and native decoding | Audio preview and illustrative reports | Waterfall controls and decoded stations |
+
+| CAT transport | Radio selection | Audio settings |
+| --- | --- | --- |
+| <img src="docs/screenshots/settings-cat.png" width="230" alt="CAT transport"> | <img src="docs/screenshots/settings-radio.png" width="230" alt="Radio selection"> | <img src="docs/screenshots/coming-soon.png" width="230" alt="Placeholder"> |
+| Manual audio/VOX, USB CAT and rigctld | Available radio profiles | **Screenshot coming soon** |
+
+| Live TX | Live TX reception reports | USB attachment dialog |
+| --- | --- | --- |
+| <img src="docs/screenshots/coming-soon.png" width="230" alt="Placeholder"> | <img src="docs/screenshots/live-tx-reports.png" width="230" alt="Live TX reception reports"> | <img src="docs/screenshots/usb-attachment.png" width="230" alt="Android USB app chooser"> |
+| **Screenshot coming soon** | Real 2 m reception reports from DL2RN, 100 km away | Android offers WSPR for Android: Just once or Always |
+
+| WSPR message types and RF power | | |
+| --- | --- | --- |
+| <img src="docs/screenshots/live-tx-message-types.png" width="230" alt="WSPR message types and RF power"> | | |
+| Types 1, 2, 3 and Auto; radio power readback and audio tone | | |
 
 ## Quick start: try the demo
 
