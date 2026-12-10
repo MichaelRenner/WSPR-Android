@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.9 (direct handheld USB test branch)
+- TH-D74/D75 direct USB CDC, model identity, Band B polling and verified tuning, RX-only guard and tests. Based on current main (not the pending 0.1.6–0.1.8 pull request).
+
 ## 0.1.5 (CI/device validation pending)
 - Offline demo using the real WSPR encoder, native wsprd decoder and spectrum display; no hardware, audio playback, permissions or uploads in demo.
 - Fresh installs start in demo; live settings remain separate. English, German and French UI.

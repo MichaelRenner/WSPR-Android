@@ -57,7 +57,7 @@ internal class DialTuner(private val send: (ByteArray) -> Unit, private val read
                 ascii("FA" + dial.hz.toString().padStart(11, '0') + ";")
                 setting("MD2;", "MD;")
             }
-            CatRadio.THD74, CatRadio.THD75 -> throw IOException("Use rigctld")
+            CatRadio.THD74, CatRadio.THD75 -> throw IOException("Use dedicated Band B CAT worker")
             else -> {
                 civ(model, 0x0f, 0)
                 val digits = dial.hz.toString().padStart(10, '0').chunked(2).reversed()

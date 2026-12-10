@@ -39,8 +39,13 @@ Android 10 or later. For live operation, connect receiver audio to the phone and
 | Yaesu FTX-1 | Side USB-C, Enhanced (CAT-1) | 38400 |
 | Kenwood TS-480HX / SAT | COM port via USB-to-RS-232 adapter with RTS/CTS | 9600 |
 | Xiegu X6100 | DEV, CH342 SERIAL-B | 19200 |
+| Kenwood TH-D74 / TH-D75 (RX only) | Built-in USB CDC, Band B | 9600 |
 
 Other radios may be usable through manual audio operation or a compatible Hamlib rigctld server. A supported CAT profile does not imply that every audio/PTT combination has been tested. The FTX-1 has been tested with USB audio, frequency readback, CAT keying and WSPR modulation.
+
+### TH-D74 / TH-D75 direct USB (experimental)
+
+Select Menu 980 USB Function > COM+AF/IF Output on the radio. Disable TNC/KISS and unsolicited GPS/APRS serial output for testing. Select single Band B, VFO, USB demodulation, AF (not IF/detect) output and fine tuning; set a WSPR dial manually first. Connect one radio directly to the Android USB host using a data cable. In Settings choose USB CAT and the exact Kenwood model, 9600 baud, and connect. Grant USB permission. Select the radio USB audio input explicitly and grant microphone access. Band B frequency is polled via CR-terminated FO, VM and MD commands; the app verifies ID before any tuning. Explicit band selection preserves the FO record, sets USB and verifies frequency; if rejected, tune manually. RX uploads require VFO/USB confirmation. TX and test tone are disabled for these profiles. No rigctld server is needed. Hardware validation pending, including D75 USB descriptors and audio format.
 
 ## Installation
 

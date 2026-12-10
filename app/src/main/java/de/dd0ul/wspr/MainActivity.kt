@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
-    val rxMetadata = cat.frequency?.let { RxMetadata(s.call, s.grid, it) }
+    val rxMetadata = cat.rxDialFrequency?.let { RxMetadata(s.call, s.grid, it) }
     LaunchedEffect(rxMetadata, uploader.enabled) { rx.stop() }
     val languageCodes = listOf("system", "de", "en", "fr")
     var language by remember { mutableStateOf(languagePrefs.getString("language", "system")?.takeIf { it in languageCodes } ?: "system") }
@@ -200,6 +200,8 @@ class MainActivity : ComponentActivity() {
                 if (cat.active || page == 2) {
                     val hz = cat.frequency
                     Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status))
+                    if (cat.handheldUsb && cat.active) Text(ui(cat.status))
+                    if (cat.handheldUsb && cat.detail.isNotBlank()) Text(cat.detail, style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider()
                 when(page) {
@@ -326,7 +328,8 @@ class MainActivity : ComponentActivity() {
                             val model = CatRadio.entries.first { it.label == label }
                             rx.stop(); cat.select(model, model.baud)
                         }
-                        if (cat.rxOnly) Text("RX only — rigctld")
+                        if (cat.rxOnly) Text(ui(R.string.cat_handheld_rx_only))
+                        if (cat.handheldUsb) Text(ui(R.string.cat_handheld_hint))
                         if (cat.network) {
                             OutlinedTextField(cat.host, { cat.endpoint(it, cat.port) }, label = { Text(ui(R.string.rig_host)) }, singleLine = true, enabled = !audio.active, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(cat.port, { cat.endpoint(cat.host, it) }, label = { Text(ui(R.string.rig_port)) }, singleLine = true, enabled = !audio.active, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
@@ -343,7 +346,8 @@ class MainActivity : ComponentActivity() {
                                 Text(ui(R.string.ptt_enable))
                             }
                         }
-                        val rates = if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
+                        val rates = if (cat.radio.handheld) listOf(9600)
+                            else if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else listOf(4800, 9600, 19200, 38400, 115200)
                         Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
                         }
@@ -381,7 +385,7 @@ class MainActivity : ComponentActivity() {
                         Text("RX: " + ui.status(rx.status) + " · " + rx.route)
                         Text("TX: " + ui.status(audio.status))
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
-OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !audio.active && !cat.tuning && !cat.tuneFailed && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
                         if (audio.playing || audio.active) OutlinedButton(onClick = { audio.stop() }) { Text(ui(R.string.wspr_stop)) }
                         if (encoded.isNotEmpty()) {
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {

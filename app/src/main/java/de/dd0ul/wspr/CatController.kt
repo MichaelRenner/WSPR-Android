@@ -13,6 +13,8 @@ internal class CatController(context: Context) {
     var port by mutableStateOf(prefs.getString("port", "4532") ?: "4532"); private set
     val radio get() = usb.radio
     val rxOnly get() = radio.rxOnly
+    val rxDialFrequency get() = frequency?.takeIf { network || !radio.handheld || usb.handheldUsb }
+    val handheldUsb get() = !network && radio.handheld
     val baud get() = usb.baud
     val active get() = if (network) net.active else usb.active
     val frequency get() = if (network) net.frequency else usb.frequency

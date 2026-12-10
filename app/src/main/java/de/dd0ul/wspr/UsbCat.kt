@@ -34,6 +34,7 @@ internal class UsbCat(private val context: Context) {
         private set
     var frequency by mutableStateOf<Long?>(null)
         private set
+    var handheldUsb by mutableStateOf(false); private set
     var detail by mutableStateOf("")
         private set
 
@@ -87,7 +88,14 @@ internal class UsbCat(private val context: Context) {
 
     private fun port(device: UsbDevice): UsbSerialPort? {
         val driver = when (radio) {
-            CatRadio.THD74, CatRadio.THD75 -> return null
+            CatRadio.THD74, CatRadio.THD75 -> {
+                // Both are native USB CDC devices. D75 PID may vary; verify model by CAT ID before tuning.
+                if (device.vendorId != 0x2166 || !CdcAcmSerialDriver.probe(device)) return null
+                val name = device.productName.orEmpty()
+                if (name.contains("TH-D74", ignoreCase = true) && radio != CatRadio.THD74 ||
+                    name.contains("TH-D75", ignoreCase = true) && radio != CatRadio.THD75) return null
+                CdcAcmSerialDriver(device).takeIf { it.ports.size == 1 } ?: return null
+            }
             CatRadio.IC705 -> if (device.vendorId == 0x0c26 || device.vendorId == 0x10c4) UsbSerialProber.getDefaultProber().probeDevice(device) ?: return null else return null
             CatRadio.IC706, CatRadio.IC706MKII, CatRadio.IC706MKIIG, CatRadio.TS480 -> UsbSerialProber.getDefaultProber().probeDevice(device)
                 ?.takeIf { it.ports.size == 1 } ?: return null
@@ -138,6 +146,10 @@ internal class UsbCat(private val context: Context) {
                         if (UsbSerialPort.FlowControl.RTS_CTS in port.supportedFlowControl)
                             port.flowControl = UsbSerialPort.FlowControl.RTS_CTS
                         else port.setRTS(true)
+                    }
+                    if (model.handheld) {
+                        runHandheld(port, model, session)
+                        return@execute
                     }
                     fun writeCat(command: String) = port.write(command.toByteArray(Charsets.US_ASCII), 150)
                     fun txState(): Int? {
@@ -235,6 +247,61 @@ internal class UsbCat(private val context: Context) {
         }
     }
 
+    /** Separate receive-only worker path: never invokes the generic PTT or CI-V machinery. */
+    private fun runHandheld(port: UsbSerialPort, model: CatRadio, session: Int) {
+        if (UsbSerialPort.ControlLine.DTR in port.supportedControlLines) port.setDTR(true)
+        val chunk = ByteArray(256)
+        val cat = HandheldCat(model) { command ->
+            if (session != generation) throw IOException("CAT disconnected")
+            port.write((command + "\r").toByteArray(Charsets.US_ASCII), 300)
+            val deadline = SystemClock.elapsedRealtime() + 1000
+            val line = StringBuilder()
+            var response: String? = null
+            val prefix = command.substringBefore(' ') + " "
+            while (session == generation && response == null && SystemClock.elapsedRealtime() < deadline) {
+                val n = port.read(chunk, 100)
+                for (i in 0 until n) {
+                    val c = (chunk[i].toInt() and 255).toChar()
+                    if (c == '\r') {
+                        val value = line.toString()
+                        line.clear()
+                        if (value == "?" || value == "N" || value == "E") throw IOException("Radio rejected $command")
+                        // Ignore echoed queries and unrelated unsolicited traffic.
+                        if (value.startsWith(prefix) && value != command || value.startsWith(prefix) &&
+                            (command.contains(',') || command.startsWith("FO ") && command.length > 10)) response = value
+                    } else if (c != '\n') {
+                        if (line.length >= 512) line.clear()
+                        line.append(c)
+                    }
+                }
+            }
+            response ?: throw IOException("No reply to $command")
+        }
+        cat.identify()
+        var misses = 0
+        while (session == generation) {
+            pendingDial.getAndSet(null)?.let { dial ->
+                val result = runCatching { cat.tune(dial.hz) }
+                main.post { if (session == generation) {
+                    tuning = false; tuneFailed = result.isFailure
+                    if (result.isFailure) detail = result.exceptionOrNull()?.message.orEmpty()
+                } }
+            }
+            val result = runCatching { cat.snapshot() }
+            val value = result.getOrNull()
+            misses = if (value == null) misses + 1 else 0
+            main.post { if (session == generation) {
+                frequency = value?.first
+                handheldUsb = value?.second == true
+                status = if (value == null) R.string.cat_wait else if (handheldUsb) R.string.cat_handheld_ready else R.string.cat_handheld_mode
+                if (value == null) detail = result.exceptionOrNull()?.message.orEmpty()
+            } }
+            if (misses >= 4) throw IOException(result.exceptionOrNull()?.message ?: "Band B timeout")
+            val deadline = SystemClock.elapsedRealtime() + 250
+            while (session == generation && SystemClock.elapsedRealtime() < deadline) Thread.sleep(25)
+        }
+    }
+
     fun stop(reason: Int = R.string.cat_idle) {
         generation++
         pendingDial.set(null)
@@ -244,6 +311,7 @@ internal class UsbCat(private val context: Context) {
         waiting = null
         active = false
         frequency = null
+        handheldUsb = false
         detail = ""
         status = reason
     }
