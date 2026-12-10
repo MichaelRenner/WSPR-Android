@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.2.1 · WSPR TX / RX</string>
+    <string name="wspr_version">v%1$s · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -114,7 +114,9 @@
     <string name="rig_hint">Das Funkgerät wird auf dem Server konfiguriert. Audio nutzt weiterhin die gewählten Schnittstellen am Telefon. Für Netzwerk-PTT den mitgelieferten Schutzproxy oder eine Sendezeitbegrenzung am Funkgerät verwenden.</string>
     <string name="rig_ptt">CAT-PTT über rigctld</string>
     <string name="upload_enable">Empfangsmeldungen an WSPRnet senden</string>
-    <string name="upload_hint">Nur neue RX-Dekodierungen. Veröffentlicht eigenes Rufzeichen, Locator und Empfangsdaten. Benötigt eine bestätigte USB-Dialfrequenz über CAT; unbekannte Rufzeichen werden übersprungen. Für lokale Testsignale ausschalten.</string>
+    <string name="upload_hint">Nur neue RX-Dekodierungen. Veröffentlicht eigenes Rufzeichen, Locator und Empfangsdaten.</string>
+    <string name="upload_hint_verbose">Benötigt eine bestätigte USB-Dialfrequenz über CAT; unbekannte Rufzeichen werden übersprungen. Für lokale Testsignale ausschalten.</string>
+    <string name="verbose_info">Ausführliche Informationen</string>
     <string name="upload_status">Upload: %1$d ausstehend · %2$d gesendet · %3$d fehlgeschlagen · %4$d übersprungen</string>
     <string name="cat_handheld_rx_only">Nur Empfang — Band B</string>
     <string name="cat_handheld_hint">Einzelband B, VFO, USB-Demodulation, Fine Tuning und AF-Audioausgabe wählen. USB-Audioeingang des Funkgeräts unten auswählen.</string>

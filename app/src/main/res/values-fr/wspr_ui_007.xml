@@ -3,7 +3,7 @@
     <string name="wspr_settings">Paramètres</string>
     <string name="wspr_language">Langue</string>
     <string name="wspr_system_language">Langue du système</string>
-    <string name="wspr_version">v0.2.1 · WSPR TX / RX</string>
+    <string name="wspr_version">v%1$s · WSPR TX / RX</string>
     <string name="wspr_start_tx">DÉMARRER TX</string>
     <string name="wspr_stop">ARRÊTER</string>
     <string name="wspr_test_tone">Tonalité de test</string>
@@ -114,7 +114,9 @@
     <string name="rig_hint">Le modèle radio se configure sur le serveur. Le son utilise les interfaces du téléphone. Pour le PTT réseau, utiliser le proxy de protection fourni ou une limite TX sur la radio.</string>
     <string name="rig_ptt">PTT CAT via rigctld</string>
     <string name="upload_enable">Envoyer les réceptions à WSPRnet</string>
-    <string name="upload_hint">Nouveaux décodages RX uniquement. Publie votre indicatif, locator et données de réception. Nécessite une fréquence USB confirmée par CAT ; les indicatifs inconnus sont ignorés. Désactiver pour les signaux de test locaux.</string>
+    <string name="upload_hint">Nouveaux décodages RX uniquement. Publie votre indicatif, locator et données de réception.</string>
+    <string name="upload_hint_verbose">Nécessite une fréquence USB confirmée par CAT ; les indicatifs inconnus sont ignorés. Désactiver pour les signaux de test locaux.</string>
+    <string name="verbose_info">Informations détaillées</string>
     <string name="upload_status">Envoi : %1$d en attente · %2$d envoyés · %3$d échoués · %4$d ignorés</string>
     <string name="cat_handheld_rx_only">Réception uniquement — bande B</string>
     <string name="cat_handheld_hint">Sélectionner la bande B seule, VFO, démodulation USB, réglage fin et sortie AF. Choisir ensuite l’entrée audio USB de la radio.</string>

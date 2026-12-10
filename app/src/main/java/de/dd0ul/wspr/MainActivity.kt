@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     val context = LocalContext.current
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
+    var verboseInfo by remember { mutableStateOf(languagePrefs.getBoolean("verbose_info", false)) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
     LaunchedEffect(foreground, cat.none, cat.network, cat.host, cat.port, cat.radio, cat.baud) {
@@ -220,7 +221,7 @@ class MainActivity : ComponentActivity() {
             verticalAlignment = Alignment.Top) { page ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-                Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
+                Text(ui(R.string.wspr_version, context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"), style = MaterialTheme.typography.labelMedium)
                 Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                 when {
                     scheduledTx != null -> Text(ui(R.string.wspr_next_tx, fmt.format(scheduledTx), txSeconds.toString()))
@@ -359,6 +360,10 @@ class MainActivity : ComponentActivity() {
                         Text(ui(R.string.demo_description))
                         PrivacyLink(ui)
                         SplashSetting(ui.language)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(verboseInfo, { verboseInfo = it; languagePrefs.edit().putBoolean("verbose_info", it).apply() })
+                            Text(ui(R.string.verbose_info))
+                        }
                         HorizontalDivider()
                         Text(ui(R.string.wspr_language), style = MaterialTheme.typography.titleLarge)
                         val languages = listOf(ui(R.string.wspr_system_language), "Deutsch", "English", "Français")
@@ -424,6 +429,7 @@ class MainActivity : ComponentActivity() {
                             Text(ui(R.string.rf_power_sync))
                         }
                         Text(ui(if (cat.powerSupported) R.string.rf_power_hint else R.string.rf_power_unsupported))
+                        if (cat.powerSupported && verboseInfo) Text(ui(R.string.rf_power_hint_verbose))
                         }
                         Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
                         Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
@@ -434,6 +440,7 @@ class MainActivity : ComponentActivity() {
                             Text(ui(R.string.upload_enable))
                         }
                         Text(ui(R.string.upload_hint))
+                        if (verboseInfo) Text(ui(R.string.upload_hint_verbose))
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
 
                     }

@@ -140,7 +140,7 @@ import java.util.Locale
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
-                Text(ui(R.string.wspr_version), style = MaterialTheme.typography.labelMedium)
+                Text(ui(R.string.wspr_version, context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"), style = MaterialTheme.typography.labelMedium)
                 Text(ui(R.string.demo_description))
                 HorizontalDivider()
                 when (page) {
@@ -187,7 +187,6 @@ import java.util.Locale
                         } }
                         OutlinedButton(onClick = { speaker.stop(); onLive() }, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_exit)) }
                         PrivacyLink(ui)
-                        SplashSetting(ui.language)
                     }
                 }
             }
