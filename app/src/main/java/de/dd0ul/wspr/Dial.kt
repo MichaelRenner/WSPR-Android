@@ -11,7 +11,7 @@ internal data class Dial(val band: String, val hz: Long) {
             Dial("17 m", 18104600), Dial("15 m", 21094600), Dial("12 m", 24924600),
             Dial("10 m", 28124600), Dial("6 m", 50293000), Dial("2 m", 144489000), Dial("70 cm", 432300000))
         fun forRadio(model: CatRadio) = all.filter { when (model) {
-            CatRadio.FTX1, CatRadio.IC705, CatRadio.IC706MKIIG, CatRadio.THD74, CatRadio.THD75 -> true
+            CatRadio.FTX1, CatRadio.FT897, CatRadio.IC705, CatRadio.IC706MKIIG, CatRadio.THD74, CatRadio.THD75 -> true
             CatRadio.IC706, CatRadio.IC706MKII -> it.hz < 150000000
             else -> it.hz < 54000000
         } }
@@ -45,6 +45,19 @@ internal class DialTuner(private val send: (ByteArray) -> Unit, private val read
     fun tune(model: CatRadio, dial: Dial) {
         require(dial in Dial.forRadio(model))
         when (model) {
+            CatRadio.FT897 -> {
+                fun set(bytes: ByteArray) {
+                    send(bytes)
+                    readUntil { it.size == 1 && it[0] == 0.toByte() }
+                }
+                set(Ft897.command(0x82))
+                set(Ft897.command(0x85))
+                set(Ft897.setFrequency(dial.hz))
+                set(Ft897.command(0x07, 1))
+                send(model.query)
+                readUntil { Ft897.frequency(it) == dial.hz && it[4] == 1.toByte() }
+                return
+            }
             CatRadio.FTX1 -> {
                 setting("VS0;", "VS;")
                 setting("ST0;", "ST;")
@@ -57,7 +70,7 @@ internal class DialTuner(private val send: (ByteArray) -> Unit, private val read
                 ascii("FA" + dial.hz.toString().padStart(11, '0') + ";")
                 setting("MD2;", "MD;")
             }
-            CatRadio.THD74, CatRadio.THD75 -> throw IOException("Use rigctld")
+            CatRadio.THD74, CatRadio.THD75 -> throw IOException("Use dedicated Band B CAT worker")
             else -> {
                 civ(model, 0x0f, 0)
                 val digits = dial.hz.toString().padStart(10, '0').chunked(2).reversed()

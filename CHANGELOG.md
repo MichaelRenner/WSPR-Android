@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.11 (integrated main)
+- Combine all outstanding branches: FT-897, Icom profiles, direct TH-D74/D75 USB and RX-only protection, USB attachment registration, CAT None/VOX, RF power synchronization, 10-second RX demo, 120-second Android media TX and localized offline privacy notice. Build and integrated hardware validation pending.
+
+## 0.1.10
+- Persistent demo banner and USB attachment registration.
+
+## 0.1.9
+- TH-D74/D75 direct USB CDC, model identity, Band B polling, verified tuning and RX-only guard.
+
+## 0.1.8 (CI/device validation pending)
+- Use Android MediaPlayer with ordinary media routing for demo TX instead of mandatory speaker verification; temporary standard PCM WAV, full slot and progress retained.
+- Offline privacy notice opens at the app language anchor, including language links.
+
+## 0.1.7 (CI/device validation pending)
+- Real-time 120-second demo TX slot with built-in speaker routing verification, stop and progress; no radio CAT.
+- Clearly marked 12x accelerated RX waterfall, native decode after the 10-second preview; persistent demo banner.
+- Auto-connect selected live CAT transport; retry button only if disconnected. Continuous frequency polling retained.
+- Offline in-app privacy notice bundled from the GitHub Pages source.
+
+## 0.1.6 (CI/device validation pending)
+- CAT None (Audio / VOX), no CAT commands and manual station power.
+- Optional RF power setpoint read/synchronize, best-match WSPR dBm, verified write, TX inhibited on unconfirmed settings. FTX-1 and TS-480 USB, backend-dependent rigctld; direct X6100 power pending.
+- Unit tests for conversions and ASCII framing.
+
 ## 0.1.5 (CI/device validation pending)
 - Offline demo using the real WSPR encoder, native wsprd decoder and spectrum display; no hardware, audio playback, permissions or uploads in demo.
 - Fresh installs start in demo; live settings remain separate. English, German and French UI.

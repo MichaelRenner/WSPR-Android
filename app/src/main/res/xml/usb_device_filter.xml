@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kenwood and Icom vendor IDs; common CAT bridge IDs are shared with other devices. -->
+    <usb-device vendor-id="8550"/>
+    <usb-device vendor-id="3110"/>
+    <usb-device vendor-id="4292" product-id="60000"/>
+    <usb-device vendor-id="4292" product-id="60016"/>
+    <usb-device vendor-id="1027" product-id="24577"/>
+    <usb-device vendor-id="6790" product-id="29987"/>
+</resources>

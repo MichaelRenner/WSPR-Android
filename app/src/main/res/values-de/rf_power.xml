@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cat_none">None (Audio / VOX)</string>
+    <string name="cat_none_hint">Keine CAT- oder PTT-Kommandos. Frequenz, HF-Leistung und VOX am Funkgerät einstellen. RX-Upload benötigt bekannte CAT-Frequenz.</string>
+    <string name="rf_power_sync">HF-Sendeleistung synchronisieren</string>
+    <string name="rf_power_hint">Beim Verbinden Leistung auslesen; Änderung des WSPR-Werts per CAT setzen und zurücklesen. TX erst nach Bestätigung. Angezeigt wird der Sollwert, nicht die gemessene Leistung.</string>
+    <string name="rf_power_unsupported">HF-Leistungssynchronisation für dieses USB-Funkgerät nicht unterstützt. Leistung manuell einstellen.</string>
+    <string name="rf_power_readback">HF-Leistung am Funkgerät: %1$.3g W (oben nächster WSPR-Wert)</string>
+    <string name="rf_power_wait">Warte auf bestätigte HF-Leistung</string>
+    <string name="rf_power_failed">HF-Leistung nicht bestätigt. Funkgerät prüfen und vor TX erneut auslesen.</string>
+    <string name="rf_power_refresh">HF-Leistung erneut auslesen</string>
+</resources>

@@ -39,8 +39,15 @@ Android 10 or later. For live operation, connect receiver audio to the phone and
 | Yaesu FTX-1 | Side USB-C, Enhanced (CAT-1) | 38400 |
 | Kenwood TS-480HX / SAT | COM port via USB-to-RS-232 adapter with RTS/CTS | 9600 |
 | Xiegu X6100 | DEV, CH342 SERIAL-B | 19200 |
+| Kenwood TH-D74 / TH-D75 (RX only) | Built-in USB CDC, Band B | 9600 |
+| Yaesu FT-897 / FT-897D | CAT adapter, 8N2 | 4800 |
+| Icom IC-705 / IC-706 / MkII / MkIIG | USB CAT or CI-V adapter | 19200 / 9600 |
 
 Other radios may be usable through manual audio operation or a compatible Hamlib rigctld server. A supported CAT profile does not imply that every audio/PTT combination has been tested. The FTX-1 has been tested with USB audio, frequency readback, CAT keying and WSPR modulation.
+
+### TH-D74 / TH-D75 direct USB (experimental)
+
+Select Menu 980 USB Function > COM+AF/IF Output on the radio. Disable TNC/KISS and unsolicited GPS/APRS serial output for testing. Select single Band B, VFO, USB demodulation, AF (not IF/detect) output and fine tuning; set a WSPR dial manually first. Connect one radio directly to the Android USB host using a data cable. In Settings choose USB CAT and the exact Kenwood model, 9600 baud, and connect. Grant USB permission. Select the radio USB audio input explicitly and grant microphone access. Band B frequency is polled via CR-terminated FO, VM and MD commands; the app verifies ID before any tuning. Explicit band selection preserves the FO record, sets USB and verifies frequency; if rejected, tune manually. RX uploads require VFO/USB confirmation. TX and test tone are disabled for these profiles. No rigctld server is needed. Hardware validation pending, including D75 USB descriptors and audio format.
 
 ## Installation
 
@@ -65,7 +72,7 @@ Updates require compatible signing keys. Uninstalling the app removes its settin
 
 Fresh installations open in Demo Mode. Existing configured stations retain live mode. Open RX to run or replay a locally generated WSPR test signal and inspect the waterfall and decoded message. Open TX to explore signal generation. Demo reports are examples, not real on-air reception reports.
 
-No radio, microphone permission, location, account or Internet connection is required. Demo operation does not key a radio or upload spots. Use Settings to switch to live operation.
+The RX demo shows 120 seconds of synthetic input in a labelled 10-second preview, followed by real native decoding. TX plays the full 120-second slot via the normal Android media output. Disconnect radio audio or disable VOX before playback. No CAT commands, microphone permission, location, account, Internet or spot uploads are needed. A persistent demo banner identifies the simulation. Settings switches to live operation; Privacy policy opens the bundled offline document at the selected language.
 
 ## Quick start: receive real signals
 
@@ -79,7 +86,7 @@ The waterfall shows received audio; decoded stations appear in the RX list. Adju
 
 ## Station configuration and transmission
 
-In Settings, select the language, audio input/output and optional radio control transport. In TX, enter your licensed callsign, Maidenhead locator and transmitter power in dBm. The location crosshair can help determine the locator; manual entry is also supported.
+In Settings, select the language, audio input/output and optional radio control transport. CAT None supports manual audio/VOX; USB and rigctld connect automatically on foreground entry or configuration changes, with a retry option. Optional RF power sync reads the setpoint at connection and maps it to the nearest WSPR dBm; explicit changes are verified by readback. Supported direct USB profiles are FTX-1 and TS-480; Hamlib support depends on the backend. RX-only profiles cannot transmit or use power sync. In TX, enter your licensed callsign, Maidenhead locator and transmitter power in dBm. The location crosshair can help determine the locator; manual entry is also supported.
 
 | RF power | WSPR power |
 | --- | --- |

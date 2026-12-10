@@ -14,6 +14,7 @@ internal class NetworkCat {
     @Volatile private var wanted: Any? = null
     @Volatile private var keyed: Any? = null
     private val pending = AtomicReference<Dial?>(null)
+    val power = PowerExchange()
     var active by mutableStateOf(false); private set
     var frequency by mutableStateOf<Long?>(null); private set
     var status by mutableIntStateOf(R.string.cat_idle); private set
@@ -69,6 +70,15 @@ internal class NetworkCat {
                                 }
                             }
                             val hz = rig.frequency()
+                            if (!rxOnly && !held && wanted == null) power.take()?.let { req ->
+                                val value = runCatching {
+                                    check(req.dial == hz && session == generation && power.isCurrent(req))
+                                    PowerReading(hz, rig.rfPower(hz, req.dbm) {
+                                        session == generation && wanted == null && power.isCurrent(req)
+                                    })
+                                }.getOrNull()
+                                main.post { if (session == generation) power.finish(req, value) }
+                            }
                             if (held && rig.ptt() == 0) throw IOException("PTT was released remotely")
                             main.post { if (session == generation) frequency = hz }
                             val deadline = System.nanoTime() + 200_000_000L
@@ -92,7 +102,7 @@ internal class NetworkCat {
         }
     }
     fun stop() {
-        generation++; wanted = null; keyed = null; pending.set(null)
+        generation++; wanted = null; keyed = null; pending.set(null); power.reset()
         active = false; frequency = null; tuning = false; tuneFailed = false
         status = R.string.cat_idle; detail = ""
     }

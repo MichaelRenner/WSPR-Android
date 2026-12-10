@@ -3,7 +3,7 @@
     <string name="wspr_settings">Einstellungen</string>
     <string name="wspr_language">Sprache</string>
     <string name="wspr_system_language">Systemsprache</string>
-    <string name="wspr_version">v0.1.5 · WSPR TX / RX</string>
+    <string name="wspr_version">v0.1.11 · WSPR TX / RX</string>
     <string name="wspr_start_tx">TX STARTEN</string>
     <string name="wspr_stop">STOPP</string>
     <string name="wspr_test_tone">Testton</string>
@@ -89,7 +89,7 @@
     <string name="cat_error">USB-Kommunikationsfehler</string>
     <string name="cat_timeout">Keine Frequenzantwort. Port und Baudrate prüfen.</string>
     <string name="cat_frequency">VFO · %1$,d Hz</string>
-    <string name="cat_connect">VFO über USB lesen</string>
+    <string name="cat_connect">CAT-Verbindung erneut versuchen</string>
     <string name="cat_disconnect">CAT trennen</string>
     <string name="ptt_enable">CAT-PTT für WSPR (FTX-1)</string>
     <string name="ptt_unconfirmed">Empfang unbestätigt. TX-Anzeige am FTX-1 prüfen.</string>
@@ -116,4 +116,8 @@
     <string name="upload_enable">Empfangsmeldungen an WSPRnet senden</string>
     <string name="upload_hint">Nur neue RX-Dekodierungen. Veröffentlicht eigenes Rufzeichen, Locator und Empfangsdaten. Benötigt eine bestätigte USB-Dialfrequenz über CAT; unbekannte Rufzeichen werden übersprungen. Für lokale Testsignale ausschalten.</string>
     <string name="upload_status">Upload: %1$d ausstehend · %2$d gesendet · %3$d fehlgeschlagen · %4$d übersprungen</string>
+    <string name="cat_handheld_rx_only">Nur Empfang — Band B</string>
+    <string name="cat_handheld_hint">Einzelband B, VFO, USB-Demodulation, Fine Tuning und AF-Audioausgabe wählen. USB-Audioeingang des Funkgeräts unten auswählen.</string>
+    <string name="cat_handheld_ready">Band B: VFO / USB bestätigt</string>
+    <string name="cat_handheld_mode">Band B: VFO und USB wählen</string>
 </resources>

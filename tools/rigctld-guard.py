@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import contextlib
+import re
 import time
 
 
@@ -78,6 +79,15 @@ class Guard:
                 allowed = (len(words) == 1 and verb in (b"+\\get_freq", b"+\\get_ptt", b"+\\get_split_vfo")) or (
                     len(words) == 2 and verb == b"+\\set_freq" and words[1].isdigit()) or (
                     len(words) == 2 and verb == b"+\\set_ptt" and words[1] in (b"0", b"1")) or command == b"+\\set_split_vfo 0 VFOA"
+                number = rb"(?:0(?:\.[0-9]+)?|1(?:\.0+)?)(?:[eE][-+]?[0-9]+)?"
+                power_set = re.fullmatch(rb"\+\\set_level RFPOWER " + number, command) is not None
+                if power_set:
+                    allowed = 0.0 <= float(words[2]) <= 1.0 and not self.held
+                allowed = allowed or command in (b"+\\get_mode", b"+\\set_mode USB 0", b"+\\get_level RFPOWER")
+                if re.fullmatch(rb"\+\\power2mW " + number + rb" [0-9]{5,11} [A-Z0-9_-]{1,16}", command):
+                    allowed = 0.0 <= float(words[1]) <= 1.0
+                if re.fullmatch(rb"\+\\mW2power [0-9]{1,7} [0-9]{5,11} [A-Z0-9_-]{1,16}", command):
+                    allowed = 1 <= int(words[1]) <= 1000000
                 if not allowed or len(command) > 100:
                     writer.write(b"RPRT -1\n")
                     await writer.drain()
@@ -92,6 +102,12 @@ class Guard:
                             raise OSError("Radio not in RX")
                         self.held = True
                         self.started = time.monotonic()
+                    if power_set:
+                        state = await self.forward(b"+\\get_ptt")
+                        if self.held or b"PTT: 0\n" not in state:
+                            writer.write(b"RPRT -1\n")
+                            await writer.drain()
+                            continue
                     result = await self.forward(command)
                     if command == b"+\\set_ptt 0" and result.endswith(b"RPRT 0\n"):
                         state = await self.forward(b"+\\get_ptt")

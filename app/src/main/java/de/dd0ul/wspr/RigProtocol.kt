@@ -59,5 +59,32 @@ internal class RigProtocol(host: String, port: Int) : Closeable {
         command("set_ptt ${if (on) 1 else 0}")
         if ((ptt() != 0) != on) throw IOException("PTT readback mismatch")
     }
+    fun rfPower(hz: Long, requested: Int? = null, stillWanted: () -> Boolean = { true }): Int {
+        require(hz == frequency())
+        val mode = command("get_mode")["Mode"]?.takeIf { it.matches(Regex("[A-Z0-9_-]{1,16}")) }
+            ?: throw IOException("Unknown radio mode")
+        fun number(reply: Map<String, String>, vararg keys: String): Double =
+            keys.firstNotNullOfOrNull { reply[it]?.toDoubleOrNull() }
+                ?.takeIf { it.isFinite() } ?: throw IOException("Invalid rigctld power reply")
+        fun toMw(normalized: Double): Int {
+            require(normalized in 0.0..1.0)
+            val mw = number(command("power2mW $normalized $hz $mode"), "Power mW", "Power")
+            require(mw in 1.0..1000000.0)
+            return mw.toInt()
+        }
+        fun read(): Int = toMw(number(command("get_level RFPOWER"), "Level", "RFPOWER"))
+        if (requested == null) return read()
+        require(ptt() == 0)
+        val target = RfPower.milliwatts(requested)
+        val normalized = number(command("mW2power $target $hz $mode"), "Power [0.0..1.0]", "Power")
+        require(normalized in 0.0..1.0)
+        val predicted = toMw(normalized)
+        require(RfPower.bestMatch(predicted) == requested && predicted <= target * 1.10 + 1)
+        require(frequency() == hz && ptt() == 0 && stillWanted())
+        command("set_level RFPOWER $normalized")
+        val actual = read()
+        require(RfPower.bestMatch(actual) == requested && actual <= target * 1.10 + 1) { "RF power readback mismatch" }
+        return actual
+    }
     override fun close() = socket.close()
 }

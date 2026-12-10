@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cat_none">None (Audio / VOX)</string>
+    <string name="cat_none_hint">No CAT or PTT commands. Configure frequency, RF power and VOX manually. RX uploads require a known CAT frequency.</string>
+    <string name="rf_power_sync">Synchronize RF transmit power</string>
+    <string name="rf_power_hint">Read the radio setting when connecting. Changing WSPR power requests a CAT update and verified readback. TX is blocked until confirmed. This is a setpoint, not measured output.</string>
+    <string name="rf_power_unsupported">RF power synchronization is unsupported for this USB radio. Set power manually.</string>
+    <string name="rf_power_readback">Radio RF power setting: %1$.3g W (nearest WSPR value above)</string>
+    <string name="rf_power_wait">Waiting for confirmed RF power</string>
+    <string name="rf_power_failed">RF power could not be confirmed. Check radio and read again before TX.</string>
+    <string name="rf_power_refresh">Read RF power again</string>
+</resources>

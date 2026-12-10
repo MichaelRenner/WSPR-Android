@@ -4,6 +4,7 @@ import android.content.Context
 
 /** App language is independent of Android system-wide language; technical diagnostics are retained. */
 internal class UiText(private val context: Context) {
+    val language: String get() = context.resources.configuration.locales[0].language
     operator fun invoke(id: Int, vararg args: Any): String =
         if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
     fun status(raw: String): String {

@@ -9,6 +9,16 @@ internal object DemoSignal {
     const val CENTER = 1500
     const val OFFSET = 60
     const val DIAL = 14095600L
+    const val SLOT_SECONDS = 120
+    const val RX_PREVIEW_MS = 10000L
+    const val TX_TONE = 1558
+    /** One second of silence, 110.592 s WSPR, then silence to the end of the slot. */
+    fun txSlot(cancelled: () -> Boolean = { false }): ShortArray {
+        val signal = WsprAudio.pcm(WsprEncoder.encode(MESSAGE), TX_TONE, cancelled)
+        return ShortArray(WsprAudio.RATE * SLOT_SECONDS).also { signal.copyInto(it, WsprAudio.RATE) }
+    }
+    fun visibleRows(elapsedMs: Long, totalRows: Int): Int =
+        (elapsedMs.coerceIn(0, RX_PREVIEW_MS) * totalRows / RX_PREVIEW_MS).toInt()
     fun iq(cancelled: () -> Boolean = { false }): Pair<FloatArray, FloatArray> {
         val symbols = WsprEncoder.encode(MESSAGE)
         val re = FloatArray(WsprRxDecoder.SLOT)
