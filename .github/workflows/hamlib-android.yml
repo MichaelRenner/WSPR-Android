@@ -45,6 +45,15 @@ jobs:
           filtered = [line for line in lines if not re.match(r'\s*\{\s*RIG_TUNER,', line)]
           assert len(lines) - len(filtered) == 1
           p.write_text("".join(filtered))
+          # Android has no pthread_cancel. Existing stop flags and join
+          # provide cooperative shutdown; runtime disconnect tests are required.
+          p = Path("src/rig.c")
+          s = p.read_text()
+          for handler in ("async_data_handler_priv", "morse_data_handler_priv"):
+              call = "            pthread_cancel(" + handler + "->thread_id);"
+              assert s.count(call) == 1
+              s = s.replace(call, "#ifndef __ANDROID__\n" + call + "\n#endif")
+          p.write_text(s)
           PY
       - name: Cross compile
         working-directory: hamlib
