@@ -209,3 +209,7 @@ GPL-3.0-only.
 - [Générateur indépendant de signaux de test WSPR](https://github.com/pavel-demin/wsprd/blob/master/wsprsim_utils.c)
 
 73 de Micha, DD0UL
+
+## Intégration native de Hamlib (expérimentale)
+
+Hamlib est destiné uniquement à la commande CAT des émetteurs-récepteurs. La commande des rotateurs et des tuners d’antenne externes est hors périmètre. Le fonctionnement autonome du tuner intégré reste inchangé. La compilation native et le transport USB sont encore en développement ; les pilotes CAT existants restent disponibles.
