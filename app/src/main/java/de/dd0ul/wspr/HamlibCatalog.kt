@@ -8,6 +8,13 @@ internal object HamlibCatalog {
         check(models.isNotEmpty())
         return nativeRead(model.id, "")
     }
+    fun isFtx(model: Model): Boolean = model.manufacturer.equals("Yaesu", true) &&
+        model.name.replace("-", "").replace(" ", "").equals("FTX1", true)
+    @Synchronized fun readFtx(model: Model, endpoint: String): String {
+        require(isFtx(model))
+        check(models.isNotEmpty())
+        return nativeRead(model.id, endpoint)
+    }
     private external fun nativeModels(): ArrayList<String>
     val models: List<Model> by lazy {
         try {
