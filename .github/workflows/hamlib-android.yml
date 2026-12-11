@@ -79,3 +79,111 @@ jobs:
           path: hamlib/stage/
           retention-days: 7
           if-no-files-found: error
+
+  android-probe:
+    needs: cross-compile
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hamlib-*
+          path: native
+      - name: Build isolated runtime probe
+        run: |
+          set -euxo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          TOOLCHAIN="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          rm -rf app/src/main app/src/test app/src/androidTest
+          mkdir -p app/src/main/java/de/dd0ul/hamlibprobe
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="Hamlib Probe" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <activity android:name="de.dd0ul.hamlibprobe.ProbeActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/de/dd0ul/hamlibprobe/ProbeActivity.java <<'EOF'
+          package de.dd0ul.hamlibprobe;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.widget.TextView;
+          public class ProbeActivity extends Activity {
+              private native String runProbe();
+              @Override public void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  TextView view = new TextView(this);
+                  view.setPadding(24,24,24,24);
+                  view.setTextSize(18);
+                  view.setText("Hamlib runtime test...");
+                  setContentView(view);
+                  new Thread(() -> {
+                      String result;
+                      try {
+                          System.loadLibrary("hamlib");
+                          System.loadLibrary("hamlibprobe");
+                          result = runProbe();
+                      } catch (Throwable t) { result = t.toString(); }
+                      final String report = result;
+                      runOnUiThread(() -> view.setText(report));
+                  }).start();
+              }
+          }
+          EOF
+          cat > /tmp/probe.c <<'EOF'
+          #include <jni.h>
+          #include <stdio.h>
+          #include <hamlib/rig.h>
+          static int count_model(const struct rig_caps *caps, void *data) {
+              (void)caps;
+              ++*(int *)data;
+              return 1;
+          }
+          JNIEXPORT jstring JNICALL Java_de_dd0ul_hamlibprobe_ProbeActivity_runProbe(JNIEnv *env, jobject self) {
+              (void)self;
+              char report[1024];
+              int count = 0, opened = -1, set = -1, get = -1, closed = -1, cleaned = -1;
+              freq_t frequency = 0;
+              rig_set_debug(RIG_DEBUG_NONE);
+              int loaded = rig_load_all_backends();
+              rig_list_foreach(count_model, &count);
+              RIG *rig = rig_init(RIG_MODEL_DUMMY);
+              if (rig) {
+                  opened = rig_open(rig);
+                  if (opened == RIG_OK) {
+                      set = rig_set_freq(rig, RIG_VFO_CURR, 14095600);
+                      get = rig_get_freq(rig, RIG_VFO_CURR, &frequency);
+                      closed = rig_close(rig);
+                  }
+                  cleaned = rig_cleanup(rig);
+              }
+              int pass = loaded == RIG_OK && count > 0 && opened == 0 && set == 0 && get == 0 && frequency == 14095600 && closed == 0 && cleaned == 0;
+              snprintf(report, sizeof(report), "Hamlib runtime probe: %s\nVersion: %s\nModels: %d\nLoad: %d\nDummy open: %d\nSet frequency: %d\nGet frequency: %d\nFrequency: %.0f Hz\nClose: %d\nCleanup: %d", pass ? "PASS" : "FAIL", hamlib_version, count, loaded, opened, set, get, (double)frequency, closed, cleaned);
+              return (*env)->NewStringUTF(env, report);
+          }
+          EOF
+          for pair in arm64-v8a:aarch64-linux-android armeabi-v7a:armv7a-linux-androideabi x86_64:x86_64-linux-android x86:i686-linux-android; do
+            abi=$(echo "$pair" | cut -d: -f1)
+            compiler=$(echo "$pair" | cut -d: -f2)
+            stage="native/hamlib-$abi"
+            dest="app/src/main/jniLibs/$abi"
+            mkdir -p "$dest"
+            cp "$stage/lib/libhamlib.so" "$dest/"
+            "$TOOLCHAIN/$compiler"29-clang -shared -fPIC -I"$stage/include" /tmp/probe.c -L"$dest" -lhamlib -Wl,--no-undefined -o "$dest/libhamlibprobe.so"
+            "$TOOLCHAIN/llvm-readelf" -d "$dest/libhamlib.so"
+          done
+          sed -i 's/applicationId = "de.dd0ul.wspr"/applicationId = "de.dd0ul.hamlibprobe"/' app/build.gradle.kts
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hamlib-runtime-probe-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+          if-no-files-found: error
