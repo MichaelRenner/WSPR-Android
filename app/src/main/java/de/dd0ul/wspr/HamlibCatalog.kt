@@ -10,7 +10,7 @@ internal object HamlibCatalog {
             nativeModels().mapNotNull { row ->
                 val p = row.split('\t', limit = 3)
                 if (p.size != 3) null else p[0].toIntOrNull()?.let { Model(it, p[1], p[2]) }
-            }.distinctBy { it.id }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.manufacturer }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            }.distinctBy { it.id }.sortedWith(compareBy<Model, String>(String.CASE_INSENSITIVE_ORDER) { it.manufacturer }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
         } catch (_: LinkageError) { emptyList() }
     }
 }
