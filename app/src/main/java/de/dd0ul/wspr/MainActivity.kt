@@ -373,13 +373,13 @@ class MainActivity : ComponentActivity() {
                         }
                         HorizontalDivider()
                         Text("CAT", style = MaterialTheme.typography.titleLarge)
-                        HamlibCatalogSettings()
 
                         val modes = listOf("None (Audio / VOX)", "USB CAT", "rigctld (TCP)")
                         Choice(modes[if (cat.none) 0 else if (cat.network) 2 else 1], modes,
                             enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
                             rx.stop(); cat.transport(listOf("none", "usb", "network")[modes.indexOf(it)])
                         }
+                        HamlibCatalogSettings(cat.none && !audio.active && !cat.releaseWarning)
                         if (cat.none) Text(ui(R.string.cat_none_hint))
                         else {
                         Choice(cat.radio.label, CatRadio.entries.map { it.label }, enabled = !audio.active && !cat.power.busy) { label ->
@@ -531,7 +531,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
 }
 
-@Composable private fun HamlibCatalogSettings() {
+@Composable private fun HamlibCatalogSettings(usbAllowed: Boolean) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
     val models = remember { HamlibCatalog.models }
@@ -567,5 +567,24 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         }) { Text("Read Dummy frequency and mode") }
         Text(readback)
     }
-    Text("Read-only Dummy test – physical radio control not enabled. Existing CAT settings below remain active.")
+    if (HamlibCatalog.isFtx(selected)) {
+        var baud by remember { mutableIntStateOf(38400) }
+        Text("Experimental FTX-1 USB readback")
+        Choice("$baud Bd", listOf("4800 Bd", "9600 Bd", "19200 Bd", "38400 Bd", "57600 Bd", "115200 Bd"), enabled = !reading) { baud = it.substringBefore(" ").toInt() }
+        if (!usbAllowed) Text("Select None (Audio / VOX) above and stop TX before testing.")
+        Button(enabled = usbAllowed && !reading, onClick = {
+            val model = selected
+            val speed = baud
+            reading = true
+            scope.launch {
+                try {
+                    readback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { HamlibUsbRead.read(context.applicationContext, model, speed) }.getOrElse { it.message ?: "USB read failed" }
+                    }
+                } finally { reading = false }
+            }
+        }) { Text("Read FTX-1 frequency and mode") }
+        Text(readback)
+    }
+    Text("Experimental readback only. No TX control through Hamlib.")
 }
