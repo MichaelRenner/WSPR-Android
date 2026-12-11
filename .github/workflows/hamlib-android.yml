@@ -80,6 +80,36 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  android-catalog:
+    needs: cross-compile
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hamlib-*
+          path: native
+      - name: Build WSPR with native Hamlib catalog
+        run: |
+          bash tools/build-hamlib-catalog.sh
+          bash tools/build-wsprd.sh
+          gradle assembleDebug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WSPR-Hamlib-catalog
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+          if-no-files-found: error
+
   android-probe:
     needs: cross-compile
     runs-on: ubuntu-24.04
