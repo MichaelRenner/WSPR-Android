@@ -551,5 +551,21 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         selected = available.first { label(it) == name }
         prefs.edit().putInt("model", selected.id).apply()
     }
-    Text("Catalog only – does not control the radio. Existing CAT settings below remain active.")
+    var readback by remember { mutableStateOf("") }
+    var reading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    if (selected.id == 1) {
+        Button(enabled = !reading, onClick = {
+            reading = true
+            scope.launch {
+                try {
+                    readback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { HamlibCatalog.readDummy(selected) }.getOrElse { it.message ?: "Read failed" }
+                    }
+                } finally { reading = false }
+            }
+        }) { Text("Read Dummy frequency and mode") }
+        Text(readback)
+    }
+    Text("Read-only Dummy test – physical radio control not enabled. Existing CAT settings below remain active.")
 }
