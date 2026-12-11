@@ -1,0 +1,50 @@
+name: Hamlib Android feasibility
+on:
+  push:
+    branches: [hamlib-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cross-compile:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {abi: arm64-v8a, host: aarch64-linux-android, compiler: aarch64-linux-android}
+          - {abi: armeabi-v7a, host: arm-linux-androideabi, compiler: armv7a-linux-androideabi}
+          - {abi: x86_64, host: x86_64-linux-android, compiler: x86_64-linux-android}
+          - {abi: x86, host: i686-linux-android, compiler: i686-linux-android}
+    steps:
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool pkg-config
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+      - name: Fetch pinned Hamlib source
+        run: git clone --depth 1 --branch 4.6.2 https://github.com/Hamlib/Hamlib.git hamlib
+      - name: Cross compile
+        working-directory: hamlib
+        env:
+          HOST: ${{ matrix.host }}
+          COMPILER: ${{ matrix.compiler }}
+        run: |
+          set -euxo pipefail
+          TOOLCHAIN="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$TOOLCHAIN/${COMPILER}29-clang"
+          export CXX="$TOOLCHAIN/${COMPILER}29-clang++"
+          export AR="$TOOLCHAIN/llvm-ar" RANLIB="$TOOLCHAIN/llvm-ranlib" STRIP="$TOOLCHAIN/llvm-strip"
+          export PKG_CONFIG_LIBDIR=/nonexistent
+          ./bootstrap
+          ./configure --host="$HOST" --prefix="$PWD/stage" --enable-shared --disable-static --without-libusb --without-readline
+          make -j2
+          make install
+          find stage -type f
+      - name: Upload native feasibility artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: hamlib-${{ matrix.abi }}
+          path: hamlib/stage/
+          retention-days: 7
+          if-no-files-found: error
