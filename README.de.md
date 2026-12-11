@@ -209,3 +209,7 @@ GPL-3.0-only.
 - [Unabhängiger WSPR-Testsignalgenerator](https://github.com/pavel-demin/wsprd/blob/master/wsprsim_utils.c)
 
 73 de Micha, DD0UL
+
+## Native Hamlib-Integration (experimentell)
+
+Hamlib dient ausschliesslich der CAT-Steuerung von Funkgeräten. Antennenrotoren und externe Antennentuner werden nicht gesteuert. Die eigenständige Funktion des eingebauten Tuners bleibt unberührt. Die native Kompilierung und USB-Anbindung sind noch in Entwicklung; die bisherigen CAT-Treiber bleiben verfügbar.
