@@ -27,3 +27,30 @@ JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *
     rig_list_foreach(model, &c);
     return list;
 }
+
+/* Read-only CAT API. No setters, PTT or tuner calls are exposed. */
+JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *env, jobject self, jint model, jstring endpoint) {
+    (void)self;
+    char result[256];
+    RIG *rig = rig_init(model);
+    if (!rig) return (*env)->NewStringUTF(env, "ERROR: rig_init");
+    const char *path = (*env)->GetStringUTFChars(env, endpoint, NULL);
+    if (!path) { rig_cleanup(rig); return NULL; }
+    int rc = RIG_OK;
+    if (*path) rc = rig_set_conf(rig, rig_token_lookup(rig, "rig_pathname"), path);
+    (*env)->ReleaseStringUTFChars(env, endpoint, path);
+    if (rc == RIG_OK) rc = rig_open(rig);
+    if (rc == RIG_OK) {
+        freq_t freq = 0;
+        rmode_t mode = RIG_MODE_NONE;
+        pbwidth_t width = 0;
+        int f = rig_get_freq(rig, RIG_VFO_CURR, &freq);
+        int m = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
+        if (f == RIG_OK && m == RIG_OK)
+            snprintf(result, sizeof(result), "%.0f Hz / %s / %ld Hz", (double)freq, rig_strrmode(mode), (long)width);
+        else snprintf(result, sizeof(result), "ERROR: frequency=%d mode=%d", f, m);
+        rig_close(rig);
+    } else snprintf(result, sizeof(result), "ERROR: open/config=%d", rc);
+    rig_cleanup(rig);
+    return (*env)->NewStringUTF(env, result);
+}
