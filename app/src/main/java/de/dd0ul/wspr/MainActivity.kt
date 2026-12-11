@@ -373,6 +373,8 @@ class MainActivity : ComponentActivity() {
                         }
                         HorizontalDivider()
                         Text("CAT", style = MaterialTheme.typography.titleLarge)
+                        HamlibCatalogSettings()
+
                         val modes = listOf("None (Audio / VOX)", "USB CAT", "rigctld (TCP)")
                         Choice(modes[if (cat.none) 0 else if (cat.network) 2 else 1], modes,
                             enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
@@ -527,4 +529,27 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("${center - 100} Hz"); Text("$center Hz"); Text("${center + 100} Hz")
     }
+}
+
+@Composable private fun HamlibCatalogSettings() {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
+    val models = remember { HamlibCatalog.models }
+    if (models.isEmpty()) return
+    val manufacturers = remember(models) { models.map { it.manufacturer }.distinct() }
+    var selected by remember { mutableStateOf(models.firstOrNull { it.id == prefs.getInt("model", -1) } ?: models.first()) }
+    Text("Hamlib 4.6.2 – model catalog (preview)")
+    Text("Manufacturer")
+    Choice(selected.manufacturer, manufacturers) { manufacturer ->
+        selected = models.first { it.manufacturer == manufacturer }
+        prefs.edit().putInt("model", selected.id).apply()
+    }
+    Text("Transceiver")
+    val available = models.filter { it.manufacturer == selected.manufacturer }
+    fun label(model: HamlibCatalog.Model) = "${model.name} (${model.id})"
+    Choice(label(selected), available.map { label(it) }) { name ->
+        selected = available.first { label(it) == name }
+        prefs.edit().putInt("model", selected.id).apply()
+    }
+    Text("Catalog only – does not control the radio. Existing CAT settings below remain active.")
 }
