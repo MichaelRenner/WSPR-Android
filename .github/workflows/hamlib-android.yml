@@ -89,6 +89,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
       - uses: actions/download-artifact@v4
         with:
           pattern: hamlib-*
@@ -179,8 +183,7 @@ jobs:
             "$TOOLCHAIN/llvm-readelf" -d "$dest/libhamlib.so"
           done
           sed -i 's/applicationId = "de.dd0ul.wspr"/applicationId = "de.dd0ul.hamlibprobe"/' app/build.gradle.kts
-          chmod +x gradlew
-          ./gradlew :app:assembleDebug
+          gradle :app:assembleDebug
       - uses: actions/upload-artifact@v7
         with:
           name: hamlib-runtime-probe-apk
