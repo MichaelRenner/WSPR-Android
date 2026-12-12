@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     val context = LocalContext.current
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
+    var hamlibMode by remember { mutableStateOf(false) }
     var verboseInfo by remember { mutableStateOf(languagePrefs.getBoolean("verbose_info", false)) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
@@ -179,7 +180,7 @@ class MainActivity : ComponentActivity() {
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !hamlibMode && !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
@@ -374,15 +375,29 @@ class MainActivity : ComponentActivity() {
                         HorizontalDivider()
                         Text("CAT", style = MaterialTheme.typography.titleLarge)
 
-                        val modes = listOf("None (Audio / VOX)", "USB CAT", "rigctld (TCP)")
-                        Choice(modes[if (cat.none) 0 else if (cat.network) 2 else 1], modes,
+                        val modes = listOf("None (Audio / VOX)", "Native USB CAT", "Hamlib USB CAT (RX test)", "rigctld (TCP)")
+                        Text("CAT backend")
+                        Choice(modes[if (hamlibMode) 2 else if (cat.none) 0 else if (cat.network) 3 else 1], modes,
                             enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
-                            rx.stop(); cat.transport(listOf("none", "usb", "network")[modes.indexOf(it)])
+                            rx.stop(); audio.stop()
+                            val index = modes.indexOf(it)
+                            hamlibMode = index == 2
+                            cat.transport(listOf("none", "usb", "none", "network")[index])
                         }
-                        HamlibCatalogSettings(cat.none && !audio.active && !cat.releaseWarning)
-                        if (cat.none) Text(ui(R.string.cat_none_hint))
+                        if (hamlibMode) {
+                            Text("Experimental readback only. TX disabled.")
+                            HamlibCatalogSettings(cat.none && !audio.active && !cat.releaseWarning)
+                        } else if (cat.none) Text(ui(R.string.cat_none_hint))
                         else {
-                        Choice(cat.radio.label, CatRadio.entries.map { it.label }, enabled = !audio.active && !cat.power.busy) { label ->
+                        val nativeManufacturer = cat.radio.label.substringBefore(" ")
+                        val nativeManufacturers = CatRadio.entries.map { it.label.substringBefore(" ") }.distinct().sorted()
+                        Text("Manufacturer")
+                        Choice(nativeManufacturer, nativeManufacturers, enabled = !audio.active && !cat.power.busy) { manufacturer ->
+                            val model = CatRadio.entries.first { it.label.substringBefore(" ") == manufacturer }
+                            rx.stop(); cat.select(model, model.baud)
+                        }
+                        Text("Transceiver")
+                        Choice(cat.radio.label, CatRadio.entries.filter { it.label.substringBefore(" ") == nativeManufacturer }.map { it.label }, enabled = !audio.active && !cat.power.busy) { label ->
                             val model = CatRadio.entries.first { it.label == label }
                             rx.stop(); cat.select(model, model.baud)
                         }
@@ -452,7 +467,7 @@ class MainActivity : ComponentActivity() {
                         Text("RX: " + ui.status(rx.status) + " · " + rx.route)
                         Text("TX: " + ui.status(audio.status))
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
-OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.powerSync && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !hamlibMode && !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.powerSync && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
                         if (audio.playing || audio.active) OutlinedButton(onClick = { audio.stop() }) { Text(ui(R.string.wspr_stop)) }
                         if (encoded.isNotEmpty()) {
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
@@ -567,7 +582,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
     val models = remember { HamlibCatalog.models }
-    if (models.isEmpty()) return
+    if (models.isEmpty()) { Text("Hamlib catalog unavailable"); return }
     fun manufacturerName(name: String): String = when (name.trim().lowercase(Locale.ROOT).replace(" ", "")) {
         "rhode&schwarz", "rohde&schwarz" -> "Rohde & Schwarz"
         "yaesu" -> "Yaesu"
@@ -575,7 +590,8 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
     val manufacturers = remember(models) { models.map { manufacturerName(it.manufacturer) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER) }
     var selected by remember { mutableStateOf(models.firstOrNull { it.id == prefs.getInt("model", -1) } ?: models.first()) }
-    Text("Hamlib 4.6.2 – model catalog (preview)")
+    Text("Hamlib 4.6.2 – ${models.size} models / ${manufacturers.size} manufacturers")
+    if (models.none { HamlibCatalog.isFtx(it) }) Text("FTX-1 not found in loaded Hamlib catalog")
     Text("Manufacturer")
     HamlibChoice(manufacturerName(selected.manufacturer), manufacturers) { manufacturer ->
         selected = models.first { manufacturerName(it.manufacturer) == manufacturer }
