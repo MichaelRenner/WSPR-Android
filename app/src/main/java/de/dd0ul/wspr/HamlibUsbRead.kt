@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
 
 /** Experimental one-shot CAT read. Caller must disable existing CAT first. */
 internal object HamlibUsbRead {
-    @Synchronized fun read(context: Context, model: HamlibCatalog.Model, baud: Int): String {
+    @Synchronized fun read(context: Context, model: HamlibCatalog.Model, baud: Int, dtr: Boolean = true, rts: Boolean = false, timeout: Int = 2000, direct: Boolean = false): String {
         val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
         require(HamlibCatalog.supportsUsbRead(model))
         val handheld = HamlibCatalog.isThd74(model)
@@ -42,16 +42,41 @@ internal object HamlibUsbRead {
             ?: error("Expected one TH-D74 USB CDC port")
         else Cp21xxSerialDriver(device).ports[0]
         val connection = usb.openDevice(device) ?: error("USB open failed")
+        val trace = StringBuilder()
+        fun record(message: String) = synchronized(trace) { if (trace.length < 12000) trace.append(message.take(500)).append('\n') }
+        record("USB %04x:%04x, %d Bd, 8N1".format(device.vendorId, device.productId, baud))
+        record("Driver: ${port.driver.javaClass.simpleName}, port ${port.portNumber}")
+        for (i in 0 until device.interfaceCount) {
+            val intf = device.getInterface(i)
+            record("Interface ${intf.id}: class=${intf.interfaceClass}, subclass=${intf.interfaceSubclass}")
+            for (j in 0 until intf.endpointCount) {
+                val ep = intf.getEndpoint(j)
+                record("Endpoint ${ep.address}: type=${ep.type}, direction=${ep.direction}, maxPacket=${ep.maxPacketSize}")
+            }
+        }
         try {
             port.open(connection)
             port.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            if (UsbSerialPort.ControlLine.DTR in port.supportedControlLines) port.setDTR(dtr)
+            if (UsbSerialPort.ControlLine.RTS in port.supportedControlLines) port.setRTS(rts)
+            record("DTR=$dtr RTS=$rts timeout=$timeout ms")
+            if (direct) {
+                require(handheld)
+                record("CAT TX: ID<CR>")
+                port.write("ID\r".toByteArray(Charsets.US_ASCII), timeout)
+                val buf = ByteArray(256)
+                val reply = StringBuilder()
+                val end = android.os.SystemClock.elapsedRealtime() + timeout
+                while (android.os.SystemClock.elapsedRealtime() < end && !reply.contains("\r")) {
+                    val n = port.read(buf, 100)
+                    if (n > 0) reply.append(String(buf, 0, n, Charsets.US_ASCII))
+                }
+                record("CAT RX: " + reply.toString().replace("\r", "<CR>"))
+                return (if (reply.startsWith("ID ") && reply.contains("\r")) "Direct CAT: ID reply received" else "Direct CAT: no valid ID reply") + "\n\n" + trace.toString()
+            }
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
                 server.soTimeout = 10000
                 val done = AtomicBoolean(false)
-                val trace = StringBuilder()
-                fun record(message: String) = synchronized(trace) {
-                    if (trace.length < 2400) trace.append(message.take(200)).append('\n')
-                }
                 fun bytes(data: ByteArray, count: Int): String =
                     data.take(minOf(count, 100)).joinToString("") { b ->
                         val v = b.toInt() and 255
@@ -76,7 +101,7 @@ internal object HamlibUsbRead {
                                 if (n < 0) break
                                 if (n > 0) {
                                     record("CAT TX: " + bytes(buf, n))
-                                    port.write(buf.copyOf(n), 300)
+                                    port.write(buf.copyOf(n), timeout)
                                 }
                                 val count = port.read(buf, 50)
                                 if (count > 0) {
@@ -90,9 +115,11 @@ internal object HamlibUsbRead {
                     }
                 }
                 val result = try { HamlibCatalog.readUsb(model, "127.0.0.1:${server.localPort}") }
-                finally { done.set(true); server.close(); bridge.join(1500) }
+                finally { done.set(true); server.close(); bridge.join((timeout + 1000).toLong()) }
                 return result + "\n\n" + synchronized(trace) { trace.toString().trimEnd() }
             }
+        } catch (e: Exception) {
+            return "USB read failed\n\n" + trace.toString() + "Error: " + (e.message ?: e.javaClass.simpleName)
         } finally {
             try { if (port.isOpen) port.close() } finally { connection.close() }
         }
