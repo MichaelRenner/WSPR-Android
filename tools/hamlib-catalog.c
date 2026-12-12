@@ -46,11 +46,13 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         pbwidth_t width = 0;
         int f = rig_get_freq(rig, RIG_VFO_CURR, &freq);
         int m = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
-        if (f == RIG_OK && m == RIG_OK)
+        if (f == RIG_OK && freq > 0 && m == RIG_OK)
             snprintf(result, sizeof(result), "%.0f Hz / %s / %ld Hz", (double)freq, rig_strrmode(mode), (long)width);
-        else snprintf(result, sizeof(result), "ERROR: frequency=%d mode=%d", f, m);
+        else if (f == RIG_OK && freq > 0)
+            snprintf(result, sizeof(result), "%.0f Hz / MODE ERROR %d: %s", (double)freq, m, rigerror(m));
+        else snprintf(result, sizeof(result), "ERROR: frequency=%d (%s), mode=%d (%s)", f, rigerror(f), m, rigerror(m));
         rig_close(rig);
-    } else snprintf(result, sizeof(result), "ERROR: open/config=%d", rc);
+    } else snprintf(result, sizeof(result), "ERROR: open/config=%d (%s)", rc, rigerror(rc));
     rig_cleanup(rig);
     return (*env)->NewStringUTF(env, result);
 }

@@ -48,9 +48,25 @@ internal object HamlibUsbRead {
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
                 server.soTimeout = 10000
                 val done = AtomicBoolean(false)
+                val trace = StringBuilder()
+                fun record(message: String) = synchronized(trace) {
+                    if (trace.length < 2400) trace.append(message.take(200)).append('\n')
+                }
+                fun bytes(data: ByteArray, count: Int): String =
+                    data.take(minOf(count, 100)).joinToString("") { b ->
+                        val v = b.toInt() and 255
+                        when (v) {
+                            13 -> "<CR>"
+                            10 -> "<LF>"
+                            in 32..126 -> v.toChar().toString()
+                            else -> "<%02X>".format(v)
+                        }
+                    }
+                record("USB %04x:%04x, %d Bd, 8N1".format(device.vendorId, device.productId, baud))
                 val bridge = thread(isDaemon = true) {
                     try {
                         server.accept().use { socket ->
+                            record("Hamlib TCP bridge connected")
                             socket.soTimeout = 50
                             val input = socket.getInputStream()
                             val output = socket.getOutputStream()
@@ -58,15 +74,24 @@ internal object HamlibUsbRead {
                             while (!done.get()) {
                                 val n = try { input.read(buf) } catch (_: java.net.SocketTimeoutException) { 0 }
                                 if (n < 0) break
-                                if (n > 0) port.write(buf.copyOf(n), 300)
+                                if (n > 0) {
+                                    record("CAT TX: " + bytes(buf, n))
+                                    port.write(buf.copyOf(n), 300)
+                                }
                                 val count = port.read(buf, 50)
-                                if (count > 0) { output.write(buf, 0, count); output.flush() }
+                                if (count > 0) {
+                                    record("CAT RX: " + bytes(buf, count))
+                                    output.write(buf, 0, count); output.flush()
+                                }
                             }
                         }
-                    } catch (_: Exception) { /* Native read reports transport errors. */ }
+                    } catch (e: Exception) {
+                        if (!done.get()) record("Bridge error: " + (e.message ?: e.javaClass.simpleName))
+                    }
                 }
-                try { return HamlibCatalog.readUsb(model, "127.0.0.1:${server.localPort}") }
+                val result = try { HamlibCatalog.readUsb(model, "127.0.0.1:${server.localPort}") }
                 finally { done.set(true); server.close(); bridge.join(1500) }
+                return result + "\n\n" + synchronized(trace) { trace.toString().trimEnd() }
             }
         } finally {
             try { if (port.isOpen) port.close() } finally { connection.close() }

@@ -634,7 +634,14 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     if (HamlibCatalog.supportsUsbRead(selected)) {
         Text("Experimental ${selected.name} USB readback")
         if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.6.2 specifies 9600 Bd.")
-        Text(if (reading) "Status: Reading…" else if (readback.matches(Regex("[1-9][0-9]* Hz / .+ / [0-9]+ Hz"))) "Status: Read successful (not continuously connected)" else if (readback.isEmpty()) "Status: Not tested" else "Status: Read failed")
+        val resultLine = readback.lineSequence().firstOrNull().orEmpty()
+        Text(when {
+            reading -> "Status: Reading…"
+            resultLine.matches(Regex("[1-9][0-9]* Hz / .+ / [0-9]+ Hz")) -> "Status: Read successful (not continuously connected)"
+            resultLine.matches(Regex("[1-9][0-9]* Hz / MODE ERROR.*")) -> "Status: Frequency read; mode unavailable"
+            readback.isEmpty() -> "Status: Not tested"
+            else -> "Status: Read failed"
+        })
         if (!usbAllowed) Text("Select None (Audio / VOX) above and stop TX before testing.")
         Button(enabled = usbAllowed && !reading, onClick = {
             val model = selected
@@ -649,7 +656,16 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
                 } finally { setReading(false) }
             }
         }) { Text("Read frequency and mode") }
-        if (readback.isNotEmpty()) Text("Dial frequency / mode / filter: $readback")
+        if (readback.isNotEmpty()) {
+            Text("Dial frequency / mode / filter: $resultLine")
+            val diagnostics = readback.substringAfter("\n\n", "")
+            if (diagnostics.isNotBlank()) {
+                Text("CAT diagnostics", style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(diagnostics, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
     Text("Experimental readback only. No TX control through Hamlib.")
 }
