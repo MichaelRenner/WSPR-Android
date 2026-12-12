@@ -104,13 +104,25 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     var hamlibPolling by remember { mutableStateOf(false) }
     var hamlibLive by remember { mutableStateOf<HamlibLiveRequest?>(null) }
     val hamlibResult = remember { kotlinx.coroutines.flow.MutableStateFlow("") }
+    val hamlibTuneTarget = remember { java.util.concurrent.atomic.AtomicLong(0) }
+    val hamlibTuneStatus = remember { kotlinx.coroutines.flow.MutableStateFlow("") }
+    val hamlibTuneMessage by hamlibTuneStatus.collectAsState()
+    val hamlibTuning = hamlibTuneMessage == "Tuning…"
+    fun requestHamlibTune(dial: Dial) {
+        if (hamlibLive?.model?.let(HamlibCatalog::isThd74) != true || hamlibTuning || !foreground) return
+        rx.stop()
+        hamlibTuneStatus.value = "Tuning…"
+        hamlibTuneTarget.set(dial.hz)
+    }
     val hamlibReadback by hamlibResult.collectAsState()
     val hamlibLine = hamlibReadback.lineSequence().firstOrNull().orEmpty()
-    val hamlibHz = if (hamlibMode && foreground && hamlibLive != null) Regex("^([1-9][0-9]*) Hz /").find(hamlibLine)?.groupValues?.get(1)?.toLongOrNull() else null
+    val hamlibHz = if (hamlibMode && foreground && hamlibLive != null && !hamlibTuning) Regex("^([1-9][0-9]*) Hz /").find(hamlibLine)?.groupValues?.get(1)?.toLongOrNull() else null
     LaunchedEffect(foreground, hamlibMode, hamlibLive) {
         val request = hamlibLive
         if (!foreground || !hamlibMode || request == null) {
             if (request != null) hamlibResult.value = ""
+            hamlibTuneTarget.set(0)
+            if (hamlibTuneStatus.value == "Tuning…") hamlibTuneStatus.value = "Tune cancelled"
             return@LaunchedEffect
         }
         hamlibPolling = true
@@ -126,12 +138,31 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         job.isActive
                     }
                 }
+                val tune = if (HamlibCatalog.isThd74(request.model)) java.util.function.LongSupplier {
+                    if (job?.isActive == true) hamlibTuneTarget.getAndSet(0) else 0L
+                } else null
+                var pendingTuneResult: String? = null
+                val report = java.util.function.Consumer<String> { result ->
+                    // Keep the RX capture stopped until the subsequent real frequency poll.
+                    pendingTuneResult = result
+                }
+                val liveObserver = java.util.function.Predicate<String> { sample ->
+                    if (job?.isActive == true) {
+                        hamlibResult.value = sample
+                        pendingTuneResult?.let { hamlibTuneStatus.value = it; pendingTuneResult = null }
+                    }
+                    observer.test(sample)
+                }
                 runCatching { HamlibUsbRead.read(context.applicationContext, request.model, request.baud,
-                    request.dtr, request.rts, request.timeout, observer = observer) }.getOrElse { "ERROR: " + (it.message ?: "USB read failed") }
+                    request.dtr, request.rts, request.timeout, observer = liveObserver, tune = tune, tuneResult = report) }.getOrElse { "ERROR: " + (it.message ?: "USB read failed") }
             }
             hamlibResult.value = result
             hamlibLive = null
-        } finally { hamlibPolling = false }
+        } finally {
+            hamlibTuneTarget.set(0)
+            if (hamlibTuneStatus.value == "Tuning…") hamlibTuneStatus.value = "Tune cancelled / connection lost"
+            hamlibPolling = false
+        }
     }
     var verboseInfo by remember { mutableStateOf(languagePrefs.getBoolean("verbose_info", false)) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
@@ -191,8 +222,8 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
             }
         }
     }
-    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, s.input, s.frequency, rxMetadata, uploader.enabled) {
-        if (foreground && micGranted && !audio.playing && !cat.tuning) {
+    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, hamlibTuning, s.input, s.frequency, rxMetadata, uploader.enabled) {
+        if (foreground && micGranted && !audio.playing && !cat.tuning && !hamlibTuning) {
             while (true) {
                 if (!rx.active && !audio.playing && !cat.tuning) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio, rxMetadata)
                 delay(2000)
@@ -278,6 +309,15 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                     if (hamlibHz != null) {
                         Text(ui(R.string.cat_frequency, hamlibHz))
                         Text(hamlibLine.substringAfter(" / "))
+                    }
+                    if (hamlibTuneMessage.isNotBlank()) Text(hamlibTuneMessage,
+                        color = if (hamlibTuneMessage.startsWith("Tune failed") || hamlibTuneMessage.startsWith("Tune not")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    if (page == 1 && hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) {
+                        val bands = Dial.all.filter { it.hz <= 54000000 }
+                        Choice(bands.firstOrNull { it.hz == hamlibHz }?.label ?: ui(R.string.dial_choose),
+                            bands.map { it.label }, enabled = hamlibHz != null && !hamlibTuning) { label ->
+                            requestHamlibTune(bands.first { it.label == label })
+                        }
                     }
                 } else if (cat.active || page == 2) {
                     val hz = cat.frequency
@@ -433,14 +473,24 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             val index = modes.indexOf(it)
                             hamlibMode = index == 2
                             hamlibResult.value = ""
+                            hamlibTuneStatus.value = ""
                             cat.transport(listOf("none", "usb", "none", "network")[index])
                         }
                         if (hamlibMode) {
                             Text("RX only. TX and WSPRnet uploads disabled until CAT validation.")
                             HamlibCatalogSettings(cat.none && !audio.active && !cat.releaseWarning,
                                 hamlibReading || hamlibPolling || hamlibLive != null, verboseInfo, { hamlibReading = it },
-                                onConnect = { hamlibLive = it }, live = hamlibLive != null,
-                                onDisconnect = { hamlibLive = null; hamlibResult.value = "" }, liveReadback = hamlibReadback)
+                                onConnect = { hamlibTuneStatus.value = ""; hamlibLive = it }, live = hamlibLive != null,
+                                onDisconnect = { hamlibTuneTarget.set(0); hamlibLive = null; hamlibResult.value = "" }, liveReadback = hamlibReadback)
+                            if (hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) {
+                                val bands = Dial.all.filter { it.hz <= 54000000 }
+                                Text(ui(R.string.dial_choose))
+                                Choice(bands.firstOrNull { it.hz == hamlibHz }?.label ?: ui(R.string.dial_choose),
+                                    bands.map { it.label }, enabled = hamlibHz != null && !hamlibTuning) { label ->
+                                    requestHamlibTune(bands.first { it.label == label })
+                                }
+                                Text("Band B / VFO; use a fine tuning step that matches the WSPR dial frequency.")
+                            }
                         } else if (cat.none) Text(ui(R.string.cat_none_hint))
                         else {
                         val nativeManufacturer = cat.radio.label.substringBefore(" ")

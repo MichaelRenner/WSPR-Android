@@ -2,21 +2,22 @@ package de.dd0ul.wspr
 
 internal object HamlibCatalog {
     data class Model(val id: Int, val manufacturer: String, val name: String)
-    private external fun nativeRead(model: Int, endpoint: String, observer: java.util.function.Predicate<String>?): String
+    private external fun nativeRead(model: Int, endpoint: String, observer: java.util.function.Predicate<String>?, tune: java.util.function.LongSupplier?, tuneResult: java.util.function.Consumer<String>?): String
     @Synchronized fun readDummy(model: Model): String {
         require(model.id == 1) { "Only Dummy is enabled in this test stage" }
         check(models.isNotEmpty())
-        return nativeRead(model.id, "", null)
+        return nativeRead(model.id, "", null, null, null)
     }
     fun isFtx(model: Model): Boolean = model.manufacturer.equals("Yaesu", true) &&
         model.name.replace("-", "").replace(" ", "").equals("FTX1", true)
     fun isThd74(model: Model): Boolean = model.manufacturer.equals("Kenwood", true) &&
         model.name.replace("-", "").replace(" ", "").equals("THD74", true)
     fun supportsUsbRead(model: Model): Boolean = isFtx(model) || isThd74(model)
-    @Synchronized fun readUsb(model: Model, endpoint: String, observer: java.util.function.Predicate<String>? = null): String {
+    @Synchronized fun readUsb(model: Model, endpoint: String, observer: java.util.function.Predicate<String>? = null,
+        tune: java.util.function.LongSupplier? = null, tuneResult: java.util.function.Consumer<String>? = null): String {
         require(supportsUsbRead(model))
         check(models.isNotEmpty())
-        return nativeRead(model.id, endpoint, observer)
+        return nativeRead(model.id, endpoint, observer, tune, tuneResult)
     }
     private external fun nativeModels(): ArrayList<String>
     val models: List<Model> by lazy {

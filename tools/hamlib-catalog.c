@@ -40,8 +40,49 @@ JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *
     return list;
 }
 
-/* Read-only CAT API. No setters, PTT or tuner calls are exposed. */
-JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *env, jobject self, jint model, jstring endpoint, jobject observer) {
+/* Explicit RX-only tuning; no PTT or transmit/tuner calls are exposed. */
+static void tune_thd74(RIG *rig, jlong target, char *out, size_t size) {
+    if (strcmp(rig->caps->model_name, "TH-D74") != 0 || target < 100000 || target > 54000000) {
+        snprintf(out, size, "Tune failed: unsupported RX target"); return;
+    }
+    vfo_t vfo = RIG_VFO_NONE;
+    int rc = rig_get_vfo(rig, &vfo);
+    if (rc != RIG_OK || vfo != RIG_VFO_B) {
+        snprintf(out, size, "Tune failed: select Band B and VFO on the radio"); return;
+    }
+    shortfreq_t step = 0;
+    rc = rig_get_ts(rig, RIG_VFO_B, &step);
+    if (rc != RIG_OK || step <= 0) {
+        snprintf(out, size, "Tune failed: cannot read tuning step (%d)", rc); return;
+    }
+    if (target % step != 0) {
+        snprintf(out, size, "Tune failed: select a fine tuning step for %lld Hz (current %ld Hz)",
+                 (long long)target, (long)step); return;
+    }
+    rc = rig_set_freq(rig, RIG_VFO_B, (freq_t)target);
+    if (rc != RIG_OK) {
+        snprintf(out, size, "Tune failed: set frequency (%d)", rc); return;
+    }
+    rmode_t mode = RIG_MODE_NONE;
+    pbwidth_t width = 0;
+    rc = rig_get_mode(rig, RIG_VFO_B, &mode, &width);
+    if (rc != RIG_OK || mode != RIG_MODE_USB) {
+        rc = rig_set_mode(rig, RIG_VFO_B, RIG_MODE_USB, RIG_PASSBAND_NOCHANGE);
+        if (rc != RIG_OK) {
+            snprintf(out, size, "Tune failed: set USB mode (%d)", rc); return;
+        }
+    }
+    freq_t actual = 0;
+    mode = RIG_MODE_NONE;
+    int f = rig_get_freq(rig, RIG_VFO_B, &actual);
+    int m = rig_get_mode(rig, RIG_VFO_B, &mode, &width);
+    if (f == RIG_OK && m == RIG_OK && actual == (freq_t)target && mode == RIG_MODE_USB)
+        snprintf(out, size, "Tuned and verified: %.0f Hz / USB", (double)actual);
+    else snprintf(out, size, "Tune not verified: %.0f Hz / %s (frequency=%d mode=%d)",
+                  (double)actual, rig_strrmode(mode), f, m);
+}
+
+JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *env, jobject self, jint model, jstring endpoint, jobject observer, jobject tune, jobject tuneResult) {
     (void)self;
     char result[256];
     RIG *rig = rig_init(model);
@@ -57,7 +98,23 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
     if (rc == RIG_OK) rc = rig_open(rig);
     if (rc == RIG_OK) {
         jmethodID test = observer ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, observer), "test", "(Ljava/lang/Object;)Z") : NULL;
+        jmethodID next = tune ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, tune), "getAsLong", "()J") : NULL;
+        jmethodID report = tuneResult ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, tuneResult), "accept", "(Ljava/lang/Object;)V") : NULL;
+        if (next && report) rig_set_cache_timeout_ms(rig, HAMLIB_CACHE_ALL, 0);
         do {
+        if (next && report && !(*env)->ExceptionCheck(env)) {
+            jlong target = (*env)->CallLongMethod(env, tune, next);
+            if ((*env)->ExceptionCheck(env)) break;
+            if (target > 0) {
+                char status[256];
+                tune_thd74(rig, target, status, sizeof(status));
+                jstring msg = (*env)->NewStringUTF(env, status);
+                if (!msg) break;
+                (*env)->CallVoidMethod(env, tuneResult, report, msg);
+                (*env)->DeleteLocalRef(env, msg);
+                if ((*env)->ExceptionCheck(env)) break;
+            }
+        }
         freq_t freq = 0;
         rmode_t mode = RIG_MODE_NONE;
         pbwidth_t width = 0;
