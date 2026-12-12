@@ -62,17 +62,27 @@ internal object HamlibUsbRead {
             record("DTR=$dtr RTS=$rts timeout=$timeout ms")
             if (direct) {
                 require(handheld)
-                record("CAT TX: ID<CR>")
-                port.write("ID\r".toByteArray(Charsets.US_ASCII), timeout)
                 val buf = ByteArray(256)
-                val reply = StringBuilder()
-                val end = android.os.SystemClock.elapsedRealtime() + timeout
-                while (android.os.SystemClock.elapsedRealtime() < end && !reply.contains("\r")) {
-                    val n = port.read(buf, 100)
-                    if (n > 0) reply.append(String(buf, 0, n, Charsets.US_ASCII))
+                fun exchange(command: String): String {
+                    record("CAT TX: $command<CR>")
+                    port.write((command + "\r").toByteArray(Charsets.US_ASCII), timeout)
+                    val reply = StringBuilder()
+                    val end = android.os.SystemClock.elapsedRealtime() + timeout
+                    while (android.os.SystemClock.elapsedRealtime() < end && !reply.contains("\r")) {
+                        val n = port.read(buf, 100)
+                        if (n > 0) reply.append(String(buf, 0, n, Charsets.US_ASCII))
+                    }
+                    record("CAT RX: " + reply.toString().replace("\r", "<CR>"))
+                    check(reply.contains("\r")) { "No complete reply to $command" }
+                    return reply.substringBefore('\r').trimStart('\n')
                 }
-                record("CAT RX: " + reply.toString().replace("\r", "<CR>"))
-                return (if (reply.startsWith("ID ") && reply.contains("\r")) "Direct CAT: ID reply received" else "Direct CAT: no valid ID reply") + "\n\n" + trace.toString()
+                check(exchange("ID") == "ID TH-D74") { "Unexpected radio ID" }
+                val fo = exchange("FO 1")
+                val hz = HandheldCat.frequency(fo + "\r") ?: error("Invalid Band B frequency record")
+                val mode = exchange("MD 1")
+                val vfo = exchange("VM 1")
+                val modeName = mapOf("0" to "FM", "1" to "DV", "2" to "AM", "3" to "LSB", "4" to "USB", "5" to "CW", "6" to "FMN", "7" to "DR", "8" to "WFM", "9" to "CWR")[mode.removePrefix("MD 1,")] ?: "Unknown ($mode)"
+                return "Direct CAT: $hz Hz / $modeName / " + (if (vfo == "VM 1,0") "VFO" else vfo) + "\n\n" + trace.toString()
             }
             ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
                 server.soTimeout = 10000
@@ -87,7 +97,6 @@ internal object HamlibUsbRead {
                             else -> "<%02X>".format(v)
                         }
                     }
-                record("USB %04x:%04x, %d Bd, 8N1".format(device.vendorId, device.productId, baud))
                 val bridge = thread(isDaemon = true) {
                     try {
                         server.accept().use { socket ->
