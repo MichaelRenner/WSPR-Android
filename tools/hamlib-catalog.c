@@ -1,6 +1,18 @@
 #include <jni.h>
 #include <hamlib/rig.h>
 #include <stdio.h>
+#include <stdarg.h>
+#include <string.h>
+struct trace_buffer { char text[24000]; size_t used; };
+static int capture_trace(enum rig_debug_level_e level, rig_ptr_t arg, const char *fmt, va_list ap) {
+    (void)level;
+    struct trace_buffer *t = arg;
+    size_t left = sizeof(t->text) - t->used;
+    if (left <= 1) return 0;
+    int n = vsnprintf(t->text + t->used, left, fmt, ap);
+    if (n > 0) t->used += (size_t)n < left ? (size_t)n : left - 1;
+    return n;
+}
 struct catalog { JNIEnv *env; jobject list; jmethodID add; };
 static int model(const struct rig_caps *caps, void *data) {
     struct catalog *c = data;
@@ -36,6 +48,9 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
     if (!rig) return (*env)->NewStringUTF(env, "ERROR: rig_init");
     const char *path = (*env)->GetStringUTFChars(env, endpoint, NULL);
     if (!path) { rig_cleanup(rig); return NULL; }
+    struct trace_buffer trace = {{0}, 0};
+    rig_set_debug_callback(capture_trace, &trace);
+    rig_set_debug(RIG_DEBUG_TRACE);
     int rc = RIG_OK;
     if (*path) rc = rig_set_conf(rig, rig_token_lookup(rig, "rig_pathname"), path);
     (*env)->ReleaseStringUTFChars(env, endpoint, path);
@@ -54,5 +69,13 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         rig_close(rig);
     } else snprintf(result, sizeof(result), "ERROR: open/config=%d (%s)", rc, rigerror(rc));
     rig_cleanup(rig);
-    return (*env)->NewStringUTF(env, result);
+    rig_set_debug(RIG_DEBUG_NONE);
+    rig_set_debug_callback(NULL, NULL);
+    char output[24576];
+    for (size_t i = 0; i < trace.used; ++i) {
+        unsigned char c = (unsigned char)trace.text[i];
+        if (c >= 127 || (c < 32 && c != '\n' && c != '\r' && c != '\t')) trace.text[i] = '?';
+    }
+    snprintf(output, sizeof(output), "%s\n\nHamlib trace:\n%s", result, trace.text);
+    return (*env)->NewStringUTF(env, output);
 }
