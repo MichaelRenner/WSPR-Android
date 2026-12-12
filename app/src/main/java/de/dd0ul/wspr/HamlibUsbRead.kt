@@ -74,7 +74,7 @@ internal object HamlibUsbRead {
                     }
                     record("CAT RX: " + reply.toString().replace("\r", "<CR>"))
                     check(reply.contains("\r")) { "No complete reply to $command" }
-                    return reply.substringBefore('\r').trimStart('\n')
+                    return reply.toString().substringBefore('\r').trimStart('\n')
                 }
                 check(exchange("ID") == "ID TH-D74") { "Unexpected radio ID" }
                 val fo = exchange("FO 1")
