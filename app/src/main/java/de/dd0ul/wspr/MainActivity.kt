@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
     var hamlibMode by remember { mutableStateOf(false) }
+    var hamlibReading by remember { mutableStateOf(false) }
     var verboseInfo by remember { mutableStateOf(languagePrefs.getBoolean("verbose_info", false)) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
@@ -378,7 +379,7 @@ class MainActivity : ComponentActivity() {
                         val modes = listOf("None (Audio / VOX)", "Native USB CAT", "Hamlib USB CAT (RX test)", "rigctld (TCP)")
                         Text("CAT backend")
                         Choice(modes[if (hamlibMode) 2 else if (cat.none) 0 else if (cat.network) 3 else 1], modes,
-                            enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
+                            enabled = !hamlibReading && !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
                             rx.stop(); audio.stop()
                             val index = modes.indexOf(it)
                             hamlibMode = index == 2
@@ -386,7 +387,7 @@ class MainActivity : ComponentActivity() {
                         }
                         if (hamlibMode) {
                             Text("Experimental readback only. TX disabled.")
-                            HamlibCatalogSettings(cat.none && !audio.active && !cat.releaseWarning)
+                            HamlibCatalogSettings(cat.none && !audio.active && !cat.releaseWarning, hamlibReading) { hamlibReading = it }
                         } else if (cat.none) Text(ui(R.string.cat_none_hint))
                         else {
                         val nativeManufacturer = cat.radio.label.substringBefore(" ")
@@ -546,10 +547,10 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
 }
 
-@Composable private fun HamlibChoice(selected: String, choices: List<String>, onChoose: (String) -> Unit) {
+@Composable private fun HamlibChoice(selected: String, choices: List<String>, enabled: Boolean = true, onChoose: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    OutlinedButton(onClick = { query = ""; open = true }, modifier = Modifier.fillMaxWidth()) {
+    OutlinedButton(onClick = { query = ""; open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Text(selected + "  ▾")
     }
     if (open) {
@@ -578,7 +579,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
 }
 
-@Composable private fun HamlibCatalogSettings(usbAllowed: Boolean) {
+@Composable private fun HamlibCatalogSettings(usbAllowed: Boolean, reading: Boolean, setReading: (Boolean) -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
     val models = remember { HamlibCatalog.models }
@@ -593,19 +594,18 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     Text("Hamlib 4.6.2 – ${models.size} models / ${manufacturers.size} manufacturers")
     if (models.none { HamlibCatalog.isFtx(it) }) Text("FTX-1 not found in loaded Hamlib catalog")
     Text("Manufacturer")
-    HamlibChoice(manufacturerName(selected.manufacturer), manufacturers) { manufacturer ->
+    HamlibChoice(manufacturerName(selected.manufacturer), manufacturers, enabled = !reading) { manufacturer ->
         selected = models.first { manufacturerName(it.manufacturer) == manufacturer }
         prefs.edit().putInt("model", selected.id).apply()
     }
     Text("Transceiver")
     val available = models.filter { manufacturerName(it.manufacturer) == manufacturerName(selected.manufacturer) }
     fun label(model: HamlibCatalog.Model) = "${model.name} (${model.id})"
-    HamlibChoice(label(selected), available.map { label(it) }) { name ->
+    HamlibChoice(label(selected), available.map { label(it) }, enabled = !reading) { name ->
         selected = available.first { label(it) == name }
         prefs.edit().putInt("model", selected.id).apply()
     }
     var readback by remember(selected.id) { mutableStateOf("") }
-    var reading by remember { mutableStateOf(false) }
     val rates = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
     var baud by remember(selected.id) { mutableIntStateOf(prefs.getInt("baud_${selected.id}", if (HamlibCatalog.isFtx(selected)) 38400 else 9600).takeIf { it in rates } ?: 9600) }
     if (selected.id != 1) {
@@ -615,38 +615,41 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
             prefs.edit().putInt("baud_${selected.id}", baud).apply()
             readback = ""
         }
-        if (!HamlibCatalog.isFtx(selected)) Text("Baud rate saved for this model; USB readback not yet implemented.")
+        if (!HamlibCatalog.supportsUsbRead(selected)) Text("Baud rate saved for this model; USB readback not yet implemented.")
     }
     val scope = rememberCoroutineScope()
     if (selected.id == 1) {
         Button(enabled = !reading, onClick = {
-            reading = true
+            setReading(true)
             scope.launch {
                 try {
                     readback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching { HamlibCatalog.readDummy(selected) }.getOrElse { it.message ?: "Read failed" }
                     }
-                } finally { reading = false }
+                } finally { setReading(false) }
             }
         }) { Text("Read Dummy frequency and mode") }
         Text(readback)
     }
-    if (HamlibCatalog.isFtx(selected)) {
-        Text("Experimental FTX-1 USB readback")
+    if (HamlibCatalog.supportsUsbRead(selected)) {
+        Text("Experimental ${selected.name} USB readback")
+        if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.6.2 specifies 9600 Bd.")
+        Text(if (reading) "Status: Reading…" else if (readback.matches(Regex("[1-9][0-9]* Hz / .+ / [0-9]+ Hz"))) "Status: Read successful (not continuously connected)" else if (readback.isEmpty()) "Status: Not tested" else "Status: Read failed")
         if (!usbAllowed) Text("Select None (Audio / VOX) above and stop TX before testing.")
         Button(enabled = usbAllowed && !reading, onClick = {
             val model = selected
             val speed = baud
-            reading = true
+            readback = ""
+            setReading(true)
             scope.launch {
                 try {
                     readback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching { HamlibUsbRead.read(context.applicationContext, model, speed) }.getOrElse { it.message ?: "USB read failed" }
                     }
-                } finally { reading = false }
+                } finally { setReading(false) }
             }
-        }) { Text("Read FTX-1 frequency and mode") }
-        Text(readback)
+        }) { Text("Read frequency and mode") }
+        if (readback.isNotEmpty()) Text("Dial frequency / mode / filter: $readback")
     }
     Text("Experimental readback only. No TX control through Hamlib.")
 }

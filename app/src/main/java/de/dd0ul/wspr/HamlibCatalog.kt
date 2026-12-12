@@ -10,8 +10,11 @@ internal object HamlibCatalog {
     }
     fun isFtx(model: Model): Boolean = model.manufacturer.equals("Yaesu", true) &&
         model.name.replace("-", "").replace(" ", "").equals("FTX1", true)
-    @Synchronized fun readFtx(model: Model, endpoint: String): String {
-        require(isFtx(model))
+    fun isThd74(model: Model): Boolean = model.manufacturer.equals("Kenwood", true) &&
+        model.name.replace("-", "").replace(" ", "").equals("THD74", true)
+    fun supportsUsbRead(model: Model): Boolean = isFtx(model) || isThd74(model)
+    @Synchronized fun readUsb(model: Model, endpoint: String): String {
+        require(supportsUsbRead(model))
         check(models.isNotEmpty())
         return nativeRead(model.id, endpoint)
     }

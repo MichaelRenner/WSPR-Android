@@ -5,6 +5,7 @@ import android.content.*
 import android.hardware.usb.UsbManager
 import androidx.core.content.ContextCompat
 import com.hoho.android.usbserial.driver.Cp21xxSerialDriver
+import com.hoho.android.usbserial.driver.CdcAcmSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -17,8 +18,13 @@ import kotlin.concurrent.thread
 internal object HamlibUsbRead {
     @Synchronized fun read(context: Context, model: HamlibCatalog.Model, baud: Int): String {
         val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
-        val device = usb.deviceList.values.filter { it.vendorId == 0x10c4 && it.interfaceCount == 2 }
-            .singleOrNull() ?: error("Connect exactly one compatible FTX-1 USB device")
+        require(HamlibCatalog.supportsUsbRead(model))
+        val handheld = HamlibCatalog.isThd74(model)
+        val device = usb.deviceList.values.filter {
+            if (handheld) it.vendorId == 0x2166 && CdcAcmSerialDriver.probe(it) &&
+                !it.productName.orEmpty().contains("TH-D75", ignoreCase = true)
+            else it.vendorId == 0x10c4 && it.interfaceCount == 2
+        }.singleOrNull() ?: error("Connect exactly one compatible ${model.name} USB device")
         if (!usb.hasPermission(device)) {
             val action = context.packageName + ".HAMLIB_USB_PERMISSION"
             val latch = CountDownLatch(1)
@@ -32,7 +38,9 @@ internal object HamlibUsbRead {
                 check(latch.await(30, TimeUnit.SECONDS) && usb.hasPermission(device)) { "USB permission denied or timed out" }
             } finally { context.unregisterReceiver(receiver) }
         }
-        val port = Cp21xxSerialDriver(device).ports[0]
+        val port = if (handheld) CdcAcmSerialDriver(device).ports.singleOrNull()
+            ?: error("Expected one TH-D74 USB CDC port")
+        else Cp21xxSerialDriver(device).ports[0]
         val connection = usb.openDevice(device) ?: error("USB open failed")
         try {
             port.open(connection)
@@ -57,7 +65,7 @@ internal object HamlibUsbRead {
                         }
                     } catch (_: Exception) { /* Native read reports transport errors. */ }
                 }
-                try { return HamlibCatalog.readFtx(model, "127.0.0.1:${server.localPort}") }
+                try { return HamlibCatalog.readUsb(model, "127.0.0.1:${server.localPort}") }
                 finally { done.set(true); server.close(); bridge.join(1500) }
             }
         } finally {
