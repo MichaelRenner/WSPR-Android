@@ -55,6 +55,32 @@ jobs:
               s = s.replace(call, "#ifndef __ANDROID__\n" + call + "\n#endif")
           p.write_text(s)
           PY
+      - name: Preserve Kenwood CR response terminator
+        working-directory: hamlib
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("rigs/kenwood/kenwood.c")
+          s = p.read_text()
+          old = "    remove_nonprint(buffer);"
+          # Hamlib 4.6.2 removes CR with isprint() before checking the
+          # response terminator. Preserve only the received final CR for
+          # CR-delimited rigs; do not manufacture a missing terminator.
+          new = r"""    if (retval > 0 && caps->cmdtrm == '\r' && buffer[retval - 1] == '\r')
+              {
+                  buffer[retval - 1] = '\0';
+                  int clean_len = remove_nonprint(buffer);
+                  buffer[clean_len] = '\r';
+                  buffer[clean_len + 1] = '\0';
+                  retval = clean_len + 1;
+              }
+              else
+              {
+                  remove_nonprint(buffer);
+              }"""
+          assert s.count(old) == 1, "Kenwood source changed"
+          p.write_text(s.replace(old, new))
+          PY
       - name: Cross compile
         working-directory: hamlib
         env:
