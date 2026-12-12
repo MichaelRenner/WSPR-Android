@@ -531,23 +531,60 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
 }
 
+@Composable private fun HamlibChoice(selected: String, choices: List<String>, onChoose: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    OutlinedButton(onClick = { query = ""; open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(selected + "  ▾")
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(selected) },
+            text = {
+                Column {
+                    OutlinedTextField(query, { query = it }, label = { Text("Search") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val filtered = choices.filter { it.contains(query.trim(), ignoreCase = true) }
+                    Text("${filtered.size} / ${choices.size}")
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        items(filtered.size) { index ->
+                            val option = filtered[index]
+                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                open = false
+                                onChoose(option)
+                            })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Cancel") } }
+        )
+    }
+}
+
 @Composable private fun HamlibCatalogSettings(usbAllowed: Boolean) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
     val models = remember { HamlibCatalog.models }
     if (models.isEmpty()) return
-    val manufacturers = remember(models) { models.map { it.manufacturer }.distinct() }
+    fun manufacturerName(name: String): String = when (name.trim().lowercase(Locale.ROOT).replace(" ", "")) {
+        "rhode&schwarz", "rohde&schwarz" -> "Rohde & Schwarz"
+        "yaesu" -> "Yaesu"
+        else -> name.trim()
+    }
+    val manufacturers = remember(models) { models.map { manufacturerName(it.manufacturer) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER) }
     var selected by remember { mutableStateOf(models.firstOrNull { it.id == prefs.getInt("model", -1) } ?: models.first()) }
     Text("Hamlib 4.6.2 – model catalog (preview)")
     Text("Manufacturer")
-    Choice(selected.manufacturer, manufacturers) { manufacturer ->
-        selected = models.first { it.manufacturer == manufacturer }
+    HamlibChoice(manufacturerName(selected.manufacturer), manufacturers) { manufacturer ->
+        selected = models.first { manufacturerName(it.manufacturer) == manufacturer }
         prefs.edit().putInt("model", selected.id).apply()
     }
     Text("Transceiver")
-    val available = models.filter { it.manufacturer == selected.manufacturer }
+    val available = models.filter { manufacturerName(it.manufacturer) == manufacturerName(selected.manufacturer) }
     fun label(model: HamlibCatalog.Model) = "${model.name} (${model.id})"
-    Choice(label(selected), available.map { label(it) }) { name ->
+    HamlibChoice(label(selected), available.map { label(it) }) { name ->
         selected = available.first { label(it) == name }
         prefs.edit().putInt("model", selected.id).apply()
     }
