@@ -2,21 +2,21 @@ package de.dd0ul.wspr
 
 internal object HamlibCatalog {
     data class Model(val id: Int, val manufacturer: String, val name: String)
-    private external fun nativeRead(model: Int, endpoint: String): String
+    private external fun nativeRead(model: Int, endpoint: String, observer: java.util.function.Predicate<String>?): String
     @Synchronized fun readDummy(model: Model): String {
         require(model.id == 1) { "Only Dummy is enabled in this test stage" }
         check(models.isNotEmpty())
-        return nativeRead(model.id, "")
+        return nativeRead(model.id, "", null)
     }
     fun isFtx(model: Model): Boolean = model.manufacturer.equals("Yaesu", true) &&
         model.name.replace("-", "").replace(" ", "").equals("FTX1", true)
     fun isThd74(model: Model): Boolean = model.manufacturer.equals("Kenwood", true) &&
         model.name.replace("-", "").replace(" ", "").equals("THD74", true)
     fun supportsUsbRead(model: Model): Boolean = isFtx(model) || isThd74(model)
-    @Synchronized fun readUsb(model: Model, endpoint: String): String {
+    @Synchronized fun readUsb(model: Model, endpoint: String, observer: java.util.function.Predicate<String>? = null): String {
         require(supportsUsbRead(model))
         check(models.isNotEmpty())
-        return nativeRead(model.id, endpoint)
+        return nativeRead(model.id, endpoint, observer)
     }
     private external fun nativeModels(): ArrayList<String>
     val models: List<Model> by lazy {

@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
 
 /** Experimental one-shot CAT read. Caller must disable existing CAT first. */
 internal object HamlibUsbRead {
-    @Synchronized fun read(context: Context, model: HamlibCatalog.Model, baud: Int, dtr: Boolean = true, rts: Boolean = false, timeout: Int = 2000, direct: Boolean = false): String {
+    @Synchronized fun read(context: Context, model: HamlibCatalog.Model, baud: Int, dtr: Boolean = true, rts: Boolean = false, timeout: Int = 2000, direct: Boolean = false, observer: java.util.function.Predicate<String>? = null): String {
         val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
         require(HamlibCatalog.supportsUsbRead(model))
         val handheld = HamlibCatalog.isThd74(model)
@@ -123,7 +123,7 @@ internal object HamlibUsbRead {
                         if (!done.get()) record("Bridge error: " + (e.message ?: e.javaClass.simpleName))
                     }
                 }
-                val result = try { HamlibCatalog.readUsb(model, "127.0.0.1:${server.localPort}") }
+                val result = try { HamlibCatalog.readUsb(model, "127.0.0.1:${server.localPort}", observer) }
                 finally { done.set(true); server.close(); bridge.join((timeout + 1000).toLong()) }
                 return result + "\n\n" + synchronized(trace) { trace.toString().trimEnd() }
             }

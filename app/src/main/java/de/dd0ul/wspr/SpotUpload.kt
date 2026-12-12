@@ -6,12 +6,13 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class RxMetadata(val call: String, val grid: String, val dialHz: Long)
+data class RxMetadata(val call: String, val grid: String, val dialHz: Long, val uploadAllowed: Boolean = true)
 
 internal object SpotUpload {
     private val date = DateTimeFormatter.ofPattern("yyMMdd").withZone(ZoneOffset.UTC)
     private val time = DateTimeFormatter.ofPattern("HHmm").withZone(ZoneOffset.UTC)
     fun fields(receiver: RxMetadata, spot: WsprRxDecoder.Spot): Map<String, String> {
+        require(receiver.uploadAllowed) { "RX dial not verified for uploads" }
         val call = spot.call.removeSurrounding("<", ">")
         require(receiver.call.matches(Regex("[A-Z0-9/]{3,16}")) && receiver.call.any(Char::isDigit))
         require(receiver.grid.matches(Regex("[A-R]{2}[0-9]{2}([A-X]{2})?", RegexOption.IGNORE_CASE)))

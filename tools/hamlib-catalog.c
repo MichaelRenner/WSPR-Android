@@ -41,7 +41,7 @@ JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *
 }
 
 /* Read-only CAT API. No setters, PTT or tuner calls are exposed. */
-JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *env, jobject self, jint model, jstring endpoint) {
+JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *env, jobject self, jint model, jstring endpoint, jobject observer) {
     (void)self;
     char result[256];
     RIG *rig = rig_init(model);
@@ -56,6 +56,8 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
     (*env)->ReleaseStringUTFChars(env, endpoint, path);
     if (rc == RIG_OK) rc = rig_open(rig);
     if (rc == RIG_OK) {
+        jmethodID test = observer ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, observer), "test", "(Ljava/lang/Object;)Z") : NULL;
+        do {
         freq_t freq = 0;
         rmode_t mode = RIG_MODE_NONE;
         pbwidth_t width = 0;
@@ -66,11 +68,19 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         else if (f == RIG_OK && freq > 0)
             snprintf(result, sizeof(result), "%.0f Hz / MODE ERROR %d: %s", (double)freq, m, rigerror(m));
         else snprintf(result, sizeof(result), "ERROR: frequency=%d (%s), mode=%d (%s)", f, rigerror(f), m, rigerror(m));
+        if (!test || f != RIG_OK || freq <= 0 || (*env)->ExceptionCheck(env)) break;
+        jstring sample = (*env)->NewStringUTF(env, result);
+        if (!sample) break;
+        jboolean keep = (*env)->CallBooleanMethod(env, observer, test, sample);
+        (*env)->DeleteLocalRef(env, sample);
+        if ((*env)->ExceptionCheck(env) || !keep) break;
+        } while (1);
         rig_close(rig);
     } else snprintf(result, sizeof(result), "ERROR: open/config=%d (%s)", rc, rigerror(rc));
     rig_cleanup(rig);
     rig_set_debug(RIG_DEBUG_NONE);
     rig_set_debug_callback(NULL, NULL);
+    if ((*env)->ExceptionCheck(env)) return NULL;
     char output[24576];
     for (size_t i = 0; i < trace.used; ++i) {
         unsigned char c = (unsigned char)trace.text[i];
