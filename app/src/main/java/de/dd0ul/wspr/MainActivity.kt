@@ -419,7 +419,7 @@ class MainActivity : ComponentActivity() {
                                 Text(ui(R.string.ptt_enable))
                             }
                         }
-                        val rates = if (cat.radio.handheld) listOf(9600)
+                        val rates = if (cat.radio.handheld) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else if (cat.radio == CatRadio.FT897) listOf(4800, 9600, 38400)
                             else if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else listOf(4800, 9600, 19200, 38400, 115200)
@@ -604,8 +604,19 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         selected = available.first { label(it) == name }
         prefs.edit().putInt("model", selected.id).apply()
     }
-    var readback by remember { mutableStateOf("") }
+    var readback by remember(selected.id) { mutableStateOf("") }
     var reading by remember { mutableStateOf(false) }
+    val rates = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
+    var baud by remember(selected.id) { mutableIntStateOf(prefs.getInt("baud_${selected.id}", if (HamlibCatalog.isFtx(selected)) 38400 else 9600).takeIf { it in rates } ?: 9600) }
+    if (selected.id != 1) {
+        Text("Baud rate")
+        Choice("$baud Bd", rates.map { "$it Bd" }, enabled = !reading) {
+            baud = it.substringBefore(" ").toInt()
+            prefs.edit().putInt("baud_${selected.id}", baud).apply()
+            readback = ""
+        }
+        if (!HamlibCatalog.isFtx(selected)) Text("Baud rate saved for this model; USB readback not yet implemented.")
+    }
     val scope = rememberCoroutineScope()
     if (selected.id == 1) {
         Button(enabled = !reading, onClick = {
@@ -621,9 +632,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         Text(readback)
     }
     if (HamlibCatalog.isFtx(selected)) {
-        var baud by remember { mutableIntStateOf(38400) }
         Text("Experimental FTX-1 USB readback")
-        Choice("$baud Bd", listOf("4800 Bd", "9600 Bd", "19200 Bd", "38400 Bd", "57600 Bd", "115200 Bd"), enabled = !reading) { baud = it.substringBefore(" ").toInt() }
         if (!usbAllowed) Text("Select None (Audio / VOX) above and stop TX before testing.")
         Button(enabled = usbAllowed && !reading, onClick = {
             val model = selected
