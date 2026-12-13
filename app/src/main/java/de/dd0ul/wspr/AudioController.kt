@@ -46,6 +46,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         stop()
         completed = 0; skipped = 0
         usePtt = cat.pttEnabled
+        if (!cat.none && !cat.network && cat.radio == CatRadio.X6100 && !usePtt) { stop("Enable CAT PTT for X6100"); return }
         if (cat.releaseWarning || !cat.powerReady(station.power)) { stop("RF power or CAT release unconfirmed"); return }
         if (usePtt && (!cat.active || cat.frequency == null)) { stop("CAT unavailable"); return }
         session = station
@@ -72,6 +73,8 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             refresh()
             val device = if (station.output.isEmpty()) null else outputs.singleOrNull { key(it) == station.output }
             check(station.output.isEmpty() || device != null) { "Selected output unavailable / ambiguous" }
+            if (!cat.none && !cat.network && cat.radio == CatRadio.X6100)
+                check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select X6100 USB audio output in Settings" }
             val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(WsprAudio.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes((samples.size + WsprAudio.RATE) * 2).build()

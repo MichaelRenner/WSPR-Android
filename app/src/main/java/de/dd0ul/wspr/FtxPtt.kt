@@ -3,28 +3,35 @@ package de.dd0ul.wspr
 import java.io.IOException
 
 /** Owned by the serial worker. Release even if a key command only partly succeeded. */
-internal class FtxPtt(private val write: (String) -> Unit, private val state: () -> Int?) {
+internal open class VerifiedPtt(private val set: (Boolean) -> Unit, private val state: () -> Int?,
+    private val label: String, private val beforeKey: () -> Unit = {}) {
     var held = false
         private set
 
     fun key(stillWanted: () -> Boolean): Boolean {
-        if (state() != 0) throw IOException("FTX-1: RX not confirmed")
+        if (state() != 0) throw IOException("$label: RX not confirmed")
+        if (!stillWanted()) return false
+        beforeKey()
         if (!stillWanted()) return false
         held = true
-        write("TX1;")
-        if (state() != 1) throw IOException("FTX-1: CAT TX not confirmed")
+        set(true)
+        if (state() != 1) throw IOException("$label: CAT TX not confirmed")
         return stillWanted()
     }
 
     fun release() {
         if (!held) return
         repeat(2) {
-            val result = runCatching { write("TX0;"); state() }.getOrNull()
+            val result = runCatching { set(false); state() }.getOrNull()
             if (result == 0) { held = false; return }
         }
-        throw IOException("FTX-1: RX unconfirmed; check radio")
+        throw IOException("$label: RX unconfirmed; check radio")
     }
 
+}
+
+internal class FtxPtt(write: (String) -> Unit, state: () -> Int?) :
+    VerifiedPtt({ write(if (it) "TX1;" else "TX0;") }, state, "FTX-1") {
     companion object {
         private val reply = Regex("(?:^|;)TX([012]);")
         fun parse(bytes: String): Int? = reply.find(bytes)?.groupValues?.get(1)?.toInt()

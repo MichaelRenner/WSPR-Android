@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
                     val hz = cat.frequency
                     Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status))
                     if (cat.handheldUsb && cat.active) Text(ui(cat.status))
-                    if (cat.handheldUsb && cat.detail.isNotBlank()) Text(cat.detail, style = MaterialTheme.typography.bodySmall)
+                    if ((cat.handheldUsb || verboseInfo) && cat.detail.isNotBlank()) Text(cat.detail, style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider()
                 when(page) {
@@ -395,7 +395,7 @@ class MainActivity : ComponentActivity() {
                                 Text(ui(R.string.rig_ptt))
                             }
                         } else {
-                        if (cat.radio == CatRadio.FTX1) {
+                        if (cat.radio in setOf(CatRadio.FTX1, CatRadio.X6100)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
                                 Spacer(Modifier.width(10.dp))
