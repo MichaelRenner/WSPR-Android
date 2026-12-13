@@ -24,8 +24,10 @@ internal object HamlibUsbRead {
         val device = usb.deviceList.values.filter {
             if (handheld) it.vendorId == 0x2166 && CdcAcmSerialDriver.probe(it) &&
                 !it.productName.orEmpty().contains("TH-D75", ignoreCase = true)
+            else if (HamlibCatalog.isX6100(model)) it.vendorId == 0x10c4 && it.productId == 0xea70 && Cp21xxSerialDriver(it).ports.size >= 2
             else it.vendorId == 0x10c4 && it.interfaceCount == 2
-        }.singleOrNull() ?: error("Connect exactly one compatible ${model.name} USB device")
+        }.singleOrNull() ?: error("Connect exactly one compatible ${model.name} USB device. USB detected: " +
+            usb.deviceList.values.joinToString("; ") { "%04x:%04x %s (%d interfaces)".format(it.vendorId, it.productId, it.productName.orEmpty(), it.interfaceCount) }.ifEmpty { "none" })
         if (!usb.hasPermission(device)) {
             val action = context.packageName + ".HAMLIB_USB_PERMISSION"
             val latch = CountDownLatch(1)
