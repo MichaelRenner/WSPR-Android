@@ -323,7 +323,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                     val hz = cat.frequency
                     Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status))
                     if (cat.handheldUsb && cat.active) Text(ui(cat.status))
-                    if (cat.handheldUsb && cat.detail.isNotBlank()) Text(cat.detail, style = MaterialTheme.typography.bodySmall)
+                    if ((cat.handheldUsb || verboseInfo) && cat.detail.isNotBlank()) Text(cat.detail, style = MaterialTheme.typography.bodySmall)
                 }
                 HorizontalDivider()
                 when(page) {
@@ -516,11 +516,11 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                                 Text(ui(R.string.rig_ptt))
                             }
                         } else {
-                        if (cat.radio == CatRadio.FTX1) {
+                        if (cat.radio in setOf(CatRadio.FTX1, CatRadio.X6100)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
                                 Spacer(Modifier.width(10.dp))
-                                Text(ui(R.string.ptt_enable))
+                                Text(if (cat.radio == CatRadio.X6100) "Enable CAT PTT for WSPR (X6100)" else ui(R.string.ptt_enable))
                             }
                         }
                         val rates = if (cat.radio.handheld) listOf(4800, 9600, 19200, 38400, 57600, 115200)

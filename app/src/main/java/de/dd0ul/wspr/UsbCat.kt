@@ -59,7 +59,7 @@ internal class UsbCat(private val context: Context) {
         private set
 
     fun requestPtt(): Any {
-        check(pttEnabled && radio == CatRadio.FTX1 && active && frequency != null) { "FTX-1 CAT unavailable" }
+        check(pttEnabled && radio in setOf(CatRadio.FTX1, CatRadio.X6100) && active && frequency != null) { "USB CAT PTT unavailable" }
         return Any().also { wanted = it }
     }
 
@@ -165,7 +165,36 @@ internal class UsbCat(private val context: Context) {
                         }
                         return null
                     }
-                    val ptt = FtxPtt(::writeCat, ::txState)
+                    // Consume each CI-V transaction separately; a set acknowledgement is not
+                    // sufficient to establish actual TX/RX state.
+                    fun readX6100(payload: IntArray, accept: (ByteArray) -> Boolean): ByteArray? {
+                        port.write(X6100Ptt.frame(*payload), 150)
+                        val chunk = ByteArray(128)
+                        var data = byteArrayOf()
+                        val end = SystemClock.elapsedRealtime() + 180
+                        while (SystemClock.elapsedRealtime() < end) {
+                            val n = port.read(chunk, 35)
+                            if (n > 0) {
+                                data = data.takeLast(128).toByteArray() + chunk.copyOf(n)
+                                if (X6100Ptt.replies(data).any { it == listOf(0xfa) })
+                                    throw IOException("X6100 CI-V command rejected")
+                                if (accept(data)) return data
+                            }
+                        }
+                        return null
+                    }
+                    fun x6100State(): Int? =
+                        readX6100(intArrayOf(0x1c, 0)) { X6100Ptt.state(it) != null }?.let(X6100Ptt::state)
+                    val ptt: VerifiedPtt = if (model == CatRadio.X6100)
+                        VerifiedPtt({ tx ->
+                            if (readX6100(intArrayOf(0x1c, 0, if (tx) 1 else 0)) { X6100Ptt.ack(it, tx) } == null)
+                                throw IOException("X6100 PTT acknowledgement missing")
+                        }, ::x6100State, "X6100", beforeKey = {
+                            val mode = readX6100(intArrayOf(0x26, 0)) { X6100Ptt.digitalUsb(it) != null }
+                            if (mode == null || X6100Ptt.digitalUsb(mode) != true)
+                                throw IOException("X6100: select U-DIG before TX")
+                        })
+                    else FtxPtt(::writeCat, ::txState)
                     var owner: Any? = null
                     try {
                         val chunk = ByteArray(256)
@@ -182,6 +211,15 @@ internal class UsbCat(private val context: Context) {
                                     acknowledged = request
                                     owner = request
                                 }
+                                continue
+                            }
+                            // Some rigs do not answer frequency queries while transmitting.
+                            // Keep the CAT link and PTT state under supervision instead.
+                            if (model == CatRadio.X6100 && ptt.held) {
+                                if (x6100State() != 1) throw IOException("X6100: TX state lost")
+                                val next = SystemClock.elapsedRealtime() + 250
+                                while (session == generation && wanted === request && SystemClock.elapsedRealtime() < next)
+                                    Thread.sleep(15)
                                 continue
                             }
                             val dial = pendingDial.getAndSet(null)

@@ -7,4 +7,6 @@
     <usb-device vendor-id="4292" product-id="60016"/>
     <usb-device vendor-id="1027" product-id="24577"/>
     <usb-device vendor-id="6790" product-id="29987"/>
+    <!-- Xiegu X6100 dual CDC serial bridge (SERIAL-B is CAT). -->
+    <usb-device vendor-id="6790" product-id="21970"/>
 </resources>
