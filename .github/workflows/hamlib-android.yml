@@ -1,7 +1,7 @@
 name: Hamlib Android feasibility
 on:
   push:
-    branches: [hamlib-integration]
+    branches: [main, hamlib-integration]
   workflow_dispatch:
 permissions:
   contents: read
