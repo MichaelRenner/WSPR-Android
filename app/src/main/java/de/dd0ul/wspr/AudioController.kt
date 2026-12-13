@@ -36,6 +36,8 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     private var scheduled: Runnable? = null
     private var txBand: ReportBand? = null
     private var target = 0L
+    private var preRollMs = 1000L
+    private val preRollFrames get() = (WsprAudio.RATE * preRollMs / 1000L).toInt()
     private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var session: Station? = null
     var completed by mutableStateOf(0); private set
@@ -75,18 +77,19 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             check(station.output.isEmpty() || device != null) { "Selected output unavailable / ambiguous" }
             if (!cat.none && !cat.network && cat.radio == CatRadio.X6100)
                 check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select X6100 USB audio output in Settings" }
+            preRollMs = if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 2500L else 1000L
             val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(WsprAudio.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes((samples.size + WsprAudio.RATE) * 2).build()
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes((samples.size + preRollFrames) * 2).build()
             track = t
-            val buffer = ShortArray(samples.size + WsprAudio.RATE)
-            samples.copyInto(buffer, WsprAudio.RATE)
+            val buffer = ShortArray(samples.size + preRollFrames)
+            samples.copyInto(buffer, preRollFrames)
             check(t.write(buffer, 0, buffer.size) == buffer.size) { "Audio buffer write failed" }
             check(t.setVolume(0f) == AudioTrack.SUCCESS)
             if (device != null) check(t.setPreferredDevice(device)) { "Android rejected selected output" }
             expected = device?.id; confirmed = null
             t.addOnRoutingChangedListener(listener, handler)
-            val plan = TxPolicy.plan(WsprAudio.nextSlot(System.currentTimeMillis() + 1500),
+            val plan = TxPolicy.plan(WsprAudio.nextSlot(System.currentTimeMillis() + preRollMs + 500),
                 completed, station.repeat, station.txProbability)
             target = plan.target
             nextTxSlot = target
@@ -98,7 +101,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
                     val now = System.currentTimeMillis()
                     val elapsed = previousSkips + plan.elapsedSkips(now)
                     if (elapsed > skipped) skipped = elapsed
-                    val remaining = target - 1000 - now
+                    val remaining = target - preRollMs - now
                     if (remaining > 0) { handler.postDelayed(this, minOf(remaining, 100)); return }
                     if (remaining < -250) { stop("Missed UTC slot; arm again"); return }
                     if (!cat.powerReady(station.power) || cat.releaseWarning) { stop("RF power or CAT release unconfirmed"); return }
@@ -175,26 +178,26 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         try {
             val d = t.routedDevice
             if (d == null) {
-                if (confirmed != null || SystemClock.elapsedRealtime() - started > (if (wspr) 750L else 2000L)) stop("Audio route unavailable; tone stopped")
+                if (confirmed != null || SystemClock.elapsedRealtime() - started > (if (wspr) preRollMs - 250L else 2000L)) stop("Audio route unavailable; tone stopped")
                 return
             }
             if ((expected != null && d.id != expected) || (confirmed != null && d.id != confirmed)) {
                 stop("Audio route changed; tone stopped"); return
             }
             if (confirmed == null) {
-                if (wspr && (t.playbackHeadPosition >= WsprAudio.RATE || SystemClock.elapsedRealtime() - started > 750)) { stop("Audio route confirmed too late; arm again"); return }
+                if (wspr && (t.playbackHeadPosition >= preRollFrames || SystemClock.elapsedRealtime() - started > preRollMs - 250)) { stop("Audio route confirmed too late; arm again"); return }
                 confirmed = d.id
                 if (wspr && usePtt) pttToken = cat.requestPtt()
             }
             if (wspr && usePtt) {
                 if (!cat.active) { stop("CAT disconnected"); return }
                 if (pttToken?.let(cat::isKeyed) != true) {
-                    if (audible || t.playbackHeadPosition >= WsprAudio.RATE ||
-                        SystemClock.elapsedRealtime() - started > 850) stop("CAT PTT unconfirmed")
+                    if (audible || t.playbackHeadPosition >= preRollFrames ||
+                        SystemClock.elapsedRealtime() - started > preRollMs - 150) stop("CAT PTT unconfirmed")
                     return
                 }
-                if (!audible && (SystemClock.elapsedRealtime() - started > 850 ||
-                    t.playbackHeadPosition >= WsprAudio.RATE)) { stop("CAT PTT too late"); return }
+                if (!audible && (SystemClock.elapsedRealtime() - started > preRollMs - 150 ||
+                    t.playbackHeadPosition >= preRollFrames)) { stop("CAT PTT too late"); return }
             }
             if (!audible) {
                 check(t.setVolume(level) == AudioTrack.SUCCESS) { "Cannot set audio level" }
@@ -203,9 +206,9 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             }
             if (wspr) {
                 val frames = t.playbackHeadPosition
-                progress = ((frames - WsprAudio.RATE).toFloat() / WsprAudio.TOTAL).coerceIn(0f, 1f)
-                if (frames >= WsprAudio.TOTAL + WsprAudio.RATE) finishTransmission()
-                else if (SystemClock.elapsedRealtime() - started > 114000) stop("WSPR playback timeout")
+                progress = ((frames - preRollFrames).toFloat() / WsprAudio.TOTAL).coerceIn(0f, 1f)
+                if (frames >= WsprAudio.TOTAL + preRollFrames) finishTransmission()
+                else if (SystemClock.elapsedRealtime() - started > 113000 + preRollMs) stop("WSPR playback timeout")
             } else if (SystemClock.elapsedRealtime() - started >= 30000) stop("Test tone finished (30 s)")
         } catch (e: Exception) { stop("Audio error: ${e.message}") }
     }
