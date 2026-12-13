@@ -399,7 +399,7 @@ class MainActivity : ComponentActivity() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
                                 Spacer(Modifier.width(10.dp))
-                                Text(ui(R.string.ptt_enable))
+                                Text(if (cat.radio == CatRadio.X6100) "Enable CAT PTT for WSPR (X6100)" else ui(R.string.ptt_enable))
                             }
                         }
                         val rates = if (cat.radio.handheld) listOf(9600)
