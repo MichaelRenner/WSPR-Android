@@ -24,7 +24,7 @@ internal object HamlibUsbRead {
         val device = usb.deviceList.values.filter {
             if (handheld) it.vendorId == 0x2166 && CdcAcmSerialDriver.probe(it) &&
                 !it.productName.orEmpty().contains("TH-D75", ignoreCase = true)
-            else if (HamlibCatalog.isX6100(model)) it.vendorId == 0x10c4 && it.productId == 0xea70 && Cp21xxSerialDriver(it).ports.size >= 2
+            else if (HamlibCatalog.isX6100(model)) it.vendorId == 0x1a86 && it.productId == 0x55d2
             else it.vendorId == 0x10c4 && it.interfaceCount == 2
         }.singleOrNull() ?: error("Connect exactly one compatible ${model.name} USB device. USB detected: " +
             usb.deviceList.values.joinToString("; ") { "%04x:%04x %s (%d interfaces)".format(it.vendorId, it.productId, it.productName.orEmpty(), it.interfaceCount) }.ifEmpty { "none" })
@@ -43,7 +43,9 @@ internal object HamlibUsbRead {
         }
         val port = if (handheld) CdcAcmSerialDriver(device).ports.singleOrNull()
             ?: error("Expected one TH-D74 USB CDC port")
-        else Cp21xxSerialDriver(device).ports[if (HamlibCatalog.isX6100(model)) 1 else 0]
+        else if (HamlibCatalog.isX6100(model)) CdcAcmSerialDriver(device).ports.getOrNull(1)
+            ?: error("Expected second X6100 CDC ACM port")
+        else Cp21xxSerialDriver(device).ports[0]
         val connection = usb.openDevice(device) ?: error("USB open failed")
         val trace = StringBuilder()
         fun record(message: String) = synchronized(trace) { if (trace.length < 12000) trace.append(message.take(500)).append('\n') }
