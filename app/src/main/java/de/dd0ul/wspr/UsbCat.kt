@@ -226,7 +226,17 @@ internal class UsbCat(private val context: Context) {
                             // Some rigs do not answer frequency queries while transmitting.
                             // Keep the CAT link and PTT state under supervision instead.
                             if (model == CatRadio.X6100 && ptt.held) {
-                                if (x6100State() != 1) throw IOException("X6100: TX state lost")
+                                var confirmedTx = false
+                                for (attempt in 1..3) {
+                                    if (session != generation || wanted !== request) break
+                                    when (x6100State()) {
+                                        0 -> throw IOException("X6100: radio returned to RX")
+                                        1 -> { confirmedTx = true; break }
+                                        else -> trace("TX status timeout ($attempt/3)")
+                                    }
+                                }
+                                if (session != generation || wanted !== request) continue
+                                if (!confirmedTx) throw IOException("X6100: TX state unconfirmed after 3 queries")
                                 val next = SystemClock.elapsedRealtime() + 250
                                 while (session == generation && wanted === request && SystemClock.elapsedRealtime() < next)
                                     Thread.sleep(15)
