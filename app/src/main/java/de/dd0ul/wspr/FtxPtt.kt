@@ -4,7 +4,7 @@ import java.io.IOException
 
 /** Owned by the serial worker. Release even if a key command only partly succeeded. */
 internal open class VerifiedPtt(private val set: (Boolean) -> Unit, private val state: () -> Int?,
-    private val label: String, private val beforeKey: () -> Unit = {}) {
+    private val label: String, private val beforeKey: () -> Unit = {}, private val txConfirmAttempts: Int = 1) {
     var held = false
         private set
 
@@ -15,8 +15,11 @@ internal open class VerifiedPtt(private val set: (Boolean) -> Unit, private val 
         if (!stillWanted()) return false
         held = true
         set(true)
-        if (state() != 1) throw IOException("$label: CAT TX not confirmed")
-        return stillWanted()
+        repeat(txConfirmAttempts) {
+            if (!stillWanted()) return false
+            if (state() == 1) return stillWanted()
+        }
+        throw IOException("$label: CAT TX not confirmed")
     }
 
     fun release() {

@@ -77,7 +77,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             check(station.output.isEmpty() || device != null) { "Selected output unavailable / ambiguous" }
             if (!cat.none && !cat.network && cat.radio == CatRadio.X6100)
                 check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select X6100 USB audio output in Settings" }
-            preRollMs = if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 2500L else 1000L
+            preRollMs = if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 4000L else 1000L
             val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(WsprAudio.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes((samples.size + preRollFrames) * 2).build()

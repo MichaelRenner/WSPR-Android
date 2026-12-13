@@ -167,20 +167,30 @@ internal class UsbCat(private val context: Context) {
                     }
                     // Consume each CI-V transaction separately; a set acknowledgement is not
                     // sufficient to establish actual TX/RX state.
+                    val civTrace = java.util.ArrayDeque<String>()
+                    fun hex(bytes: ByteArray) = bytes.joinToString(" ") { "%02X".format(it.toInt() and 255) }
+                    fun trace(line: String) {
+                        if (civTrace.size >= 12) civTrace.removeFirst()
+                        civTrace.addLast(line)
+                    }
                     fun readX6100(payload: IntArray, accept: (ByteArray) -> Boolean): ByteArray? {
-                        port.write(X6100Ptt.frame(*payload), 150)
+                        val frame = X6100Ptt.frame(*payload)
+                        trace("TX ${hex(frame)}")
+                        port.write(frame, 150)
                         val chunk = ByteArray(128)
                         var data = byteArrayOf()
-                        val end = SystemClock.elapsedRealtime() + 180
+                        val end = SystemClock.elapsedRealtime() + 350
                         while (SystemClock.elapsedRealtime() < end) {
                             val n = port.read(chunk, 35)
                             if (n > 0) {
+                                trace("RX ${hex(chunk.copyOf(n))}")
                                 data = data.takeLast(128).toByteArray() + chunk.copyOf(n)
                                 if (X6100Ptt.replies(data).any { it == listOf(0xfa) })
                                     throw IOException("X6100 CI-V command rejected")
                                 if (accept(data)) return data
                             }
                         }
+                        trace("Timeout")
                         return null
                     }
                     fun x6100State(): Int? =
@@ -193,7 +203,7 @@ internal class UsbCat(private val context: Context) {
                             val mode = readX6100(intArrayOf(0x26, 0)) { X6100Ptt.digitalUsb(it) != null }
                             if (mode == null || X6100Ptt.digitalUsb(mode) != true)
                                 throw IOException("X6100: select U-DIG before TX")
-                        })
+                        }, txConfirmAttempts = 3)
                     else FtxPtt(::writeCat, ::txState)
                     var owner: Any? = null
                     try {
@@ -300,6 +310,9 @@ internal class UsbCat(private val context: Context) {
                             while (session == generation && wanted === request && SystemClock.elapsedRealtime() < next)
                                 Thread.sleep(15)
                         }
+                    } catch (e: Exception) {
+                        if (model == CatRadio.X6100) throw IOException("${e.message}\n${civTrace.joinToString("\n")}", e)
+                        throw e
                     } finally {
                         acknowledged = null
                         try { ptt.release() } catch (e: IOException) {

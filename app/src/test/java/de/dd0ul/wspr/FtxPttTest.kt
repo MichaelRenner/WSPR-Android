@@ -23,6 +23,15 @@ class FtxPttTest {
         assertEquals(listOf("TX1;", "TX0;", "TX0;"), writes)
     }
 
+    @Test fun delayedTxConfirmation() {
+        val states = listOf(0, 0, null, 1, 0).iterator()
+        val writes = mutableListOf<Boolean>()
+        val ptt = VerifiedPtt({ writes.add(it) }, states::next, "X6100", txConfirmAttempts = 3)
+        assertTrue(ptt.key { true })
+        ptt.release()
+        assertEquals(listOf(true, false), writes)
+    }
+
     @Test fun cancellationAndExternalPttDoNotKey() {
         val ptt = FtxPtt({ fail(it) }, { 0 })
         assertFalse(ptt.key { false })
