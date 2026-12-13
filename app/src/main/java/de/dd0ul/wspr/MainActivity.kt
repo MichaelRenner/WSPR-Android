@@ -91,12 +91,79 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: Int, val dtr: Boolean, val rts: Boolean, val timeout: Int)
+
 @Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: CatController, foreground: Boolean, reports: TxReports, uploader: RxUploader, onDemo: () -> Unit) {
     var s by remember { mutableStateOf(store.load()) }
     fun update(next: Station) { if (next.copy(level = s.level) != s) { audio.stop() }; if (next.input != s.input || next.frequency != s.frequency) rx.stop(); if (next.level != s.level) audio.setLevel(next.level); s = next; store.save(next) }
     val context = LocalContext.current
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
+    var hamlibMode by remember { mutableStateOf(false) }
+    var hamlibReading by remember { mutableStateOf(false) }
+    var hamlibPolling by remember { mutableStateOf(false) }
+    var hamlibLive by remember { mutableStateOf<HamlibLiveRequest?>(null) }
+    val hamlibResult = remember { kotlinx.coroutines.flow.MutableStateFlow("") }
+    val hamlibTuneTarget = remember { java.util.concurrent.atomic.AtomicLong(0) }
+    val hamlibTuneStatus = remember { kotlinx.coroutines.flow.MutableStateFlow("") }
+    val hamlibTuneMessage by hamlibTuneStatus.collectAsState()
+    val hamlibTuning = hamlibTuneMessage == "Tuning…"
+    fun requestHamlibTune(dial: Dial) {
+        if (hamlibLive?.model?.let(HamlibCatalog::isThd74) != true || hamlibTuning || !foreground) return
+        rx.stop()
+        hamlibTuneStatus.value = "Tuning…"
+        hamlibTuneTarget.set(dial.hz)
+    }
+    val hamlibReadback by hamlibResult.collectAsState()
+    val hamlibLine = hamlibReadback.lineSequence().firstOrNull().orEmpty()
+    val hamlibHz = if (hamlibMode && foreground && hamlibLive != null && !hamlibTuning) Regex("^([1-9][0-9]*) Hz /").find(hamlibLine)?.groupValues?.get(1)?.toLongOrNull() else null
+    LaunchedEffect(foreground, hamlibMode, hamlibLive) {
+        val request = hamlibLive
+        if (!foreground || !hamlibMode || request == null) {
+            if (request != null) hamlibResult.value = ""
+            hamlibTuneTarget.set(0)
+            if (hamlibTuneStatus.value == "Tuning…") hamlibTuneStatus.value = "Tune cancelled"
+            return@LaunchedEffect
+        }
+        hamlibPolling = true
+        hamlibResult.value = ""
+        try {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val job = coroutineContext[kotlinx.coroutines.Job]
+                val observer = java.util.function.Predicate<String> { sample ->
+                    if (job?.isActive != true) false
+                    else {
+                        hamlibResult.value = sample
+                        repeat(10) { if (job.isActive) Thread.sleep(100) }
+                        job.isActive
+                    }
+                }
+                val tune = if (HamlibCatalog.isThd74(request.model)) java.util.function.LongSupplier {
+                    if (job?.isActive == true) hamlibTuneTarget.getAndSet(0) else 0L
+                } else null
+                var pendingTuneResult: String? = null
+                val report = java.util.function.Consumer<String> { result ->
+                    // Keep the RX capture stopped until the subsequent real frequency poll.
+                    pendingTuneResult = result
+                }
+                val liveObserver = java.util.function.Predicate<String> { sample ->
+                    if (job?.isActive == true) {
+                        hamlibResult.value = sample
+                        pendingTuneResult?.let { hamlibTuneStatus.value = it; pendingTuneResult = null }
+                    }
+                    observer.test(sample)
+                }
+                runCatching { HamlibUsbRead.read(context.applicationContext, request.model, request.baud,
+                    request.dtr, request.rts, request.timeout, observer = liveObserver, tune = tune, tuneResult = report) }.getOrElse { "ERROR: " + (it.message ?: "USB read failed") }
+            }
+            hamlibResult.value = result
+            hamlibLive = null
+        } finally {
+            hamlibTuneTarget.set(0)
+            if (hamlibTuneStatus.value == "Tuning…") hamlibTuneStatus.value = "Tune cancelled / connection lost"
+            hamlibPolling = false
+        }
+    }
     var verboseInfo by remember { mutableStateOf(languagePrefs.getBoolean("verbose_info", false)) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
@@ -118,7 +185,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    val rxMetadata = cat.rxDialFrequency?.let { RxMetadata(s.call, s.grid, it) }
+    val rxMetadata = if (hamlibMode) hamlibHz?.let { RxMetadata(s.call, s.grid, it, uploadAllowed = false) }
+        else cat.rxDialFrequency?.let { RxMetadata(s.call, s.grid, it) }
     LaunchedEffect(rxMetadata, uploader.enabled) { rx.stop() }
     val languageCodes = listOf("system", "de", "en", "fr")
     var language by remember { mutableStateOf(languagePrefs.getString("language", "system")?.takeIf { it in languageCodes } ?: "system") }
@@ -154,8 +222,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, s.input, s.frequency, rxMetadata, uploader.enabled) {
-        if (foreground && micGranted && !audio.playing && !cat.tuning) {
+    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, hamlibTuning, s.input, s.frequency, rxMetadata, uploader.enabled) {
+        if (foreground && micGranted && !audio.playing && !cat.tuning && !hamlibTuning) {
             while (true) {
                 if (!rx.active && !audio.playing && !cat.tuning) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio, rxMetadata)
                 delay(2000)
@@ -179,7 +247,7 @@ class MainActivity : ComponentActivity() {
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
     Scaffold(bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !hamlibMode && !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
                     if (audio.active) LinearProgressIndicator(progress = { audio.progress }, modifier = Modifier.fillMaxWidth())
@@ -230,7 +298,28 @@ class MainActivity : ComponentActivity() {
                     else -> Text(ui(R.string.wspr_possible_tx, fmt.format(nextPossibleTx), txSeconds.toString()))
                 }
                 if (cat.releaseWarning) Text(ui(R.string.ptt_unconfirmed), color = MaterialTheme.colorScheme.error)
-                if (cat.active || page == 2) {
+                if (hamlibMode) {
+                    Text("Hamlib · " + when {
+                        hamlibHz != null -> "Connected"
+                        hamlibLive != null -> "Connecting…"
+                        hamlibPolling -> "Disconnecting…"
+                        hamlibReadback.isNotBlank() -> "Error / disconnected"
+                        else -> "Disconnected"
+                    })
+                    if (hamlibHz != null) {
+                        Text(ui(R.string.cat_frequency, hamlibHz))
+                        Text(hamlibLine.substringAfter(" / "))
+                    }
+                    if (hamlibTuneMessage.isNotBlank()) Text(hamlibTuneMessage,
+                        color = if (hamlibTuneMessage.startsWith("Tune failed") || hamlibTuneMessage.startsWith("Tune not")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    if (page == 1 && hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) {
+                        val bands = Dial.all.filter { it.hz <= 54000000 }
+                        Choice(bands.firstOrNull { it.hz == hamlibHz }?.label ?: ui(R.string.dial_choose),
+                            bands.map { it.label }, enabled = hamlibHz != null && !hamlibTuning) { label ->
+                            requestHamlibTune(bands.first { it.label == label })
+                        }
+                    }
+                } else if (cat.active || page == 2) {
                     val hz = cat.frequency
                     Text(if (hz != null) ui(R.string.cat_frequency, hz) else ui(cat.status))
                     if (cat.handheldUsb && cat.active) Text(ui(cat.status))
@@ -256,54 +345,6 @@ class MainActivity : ComponentActivity() {
                         if (s.type == MessageType.AUTO) {
                             Text("Type 1/2 : Type 3")
                             Choice("${s.autoRatio}:1", (1..4).map { "$it:1" }, enabled = !audio.active) { update(s.copy(autoRatio = it.substringBefore(":").toInt())) }
-                        }
-                        OutlinedTextField(s.call, { update(s.copy(call = it.trim().uppercase(Locale.ROOT).take(16))) }, label = { Text(ui(R.string.wspr_callsign)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        if (s.type != MessageType.TYPE2) {
-                            OutlinedTextField(
-                                value = if (s.type == MessageType.TYPE1) s.grid.take(4) else s.grid,
-                                onValueChange = { v ->
-                                    val g = formatGrid(v).take(if (s.type == MessageType.TYPE1) 4 else 6)
-                                    update(s.copy(grid = if (s.type == MessageType.TYPE1 && g == s.grid.take(4)) s.grid else g))
-                                },
-                                label = { Text(ui(if (s.type == MessageType.TYPE1) R.string.wspr_grid4 else R.string.wspr_grid6)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                trailingIcon = {
-                                    IconButton(onClick = {
-                                        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
-                                        else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                                    }, enabled = !audio.active, modifier = Modifier.semantics { contentDescription = ui(R.string.wspr_get_locator) }) {
-                                        val tint = if (audio.active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary
-                                        Canvas(Modifier.size(24.dp)) {
-                                            val r = size.minDimension / 2f
-                                            val w = 2.dp.toPx()
-                                            drawCircle(tint, radius = r * 0.63f, style = Stroke(w))
-                                            drawCircle(tint, radius = r * 0.16f)
-                                            for (d in listOf(Offset(1f, 0f), Offset(-1f, 0f), Offset(0f, 1f), Offset(0f, -1f))) {
-                                                drawLine(tint, center + d * (r * 0.65f), center + d * (r * 0.95f), strokeWidth = w)
-                                            }
-                                        }
-                                    }
-                                }
-                            )
-                            gpsStatus?.let { Text(it(ui), style = MaterialTheme.typography.bodySmall) }
-                        }
-                        Text(ui(R.string.wspr_power))
-                        val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
-                        Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels,
-                            enabled = !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
-                            val dbm = Station.powers[powerLabels.indexOf(it)]
-                            if (cat.powerSync) cat.setPower(dbm) else update(s.copy(power = dbm))
-                        }
-                        if (cat.powerSync) {
-                            val reading = cat.power.reading
-                            if (reading != null && reading.dial == cat.frequency)
-                                Text(ui(R.string.rf_power_readback, reading.milliwatts / 1000.0))
-                            else Text(ui(if (cat.power.failed) R.string.rf_power_failed else R.string.rf_power_wait),
-                                color = if (cat.power.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                            TextButton(onClick = { cat.refreshPower() }, enabled = cat.active && !audio.active && !cat.power.busy && !cat.tuning) {
-                                Text(ui(R.string.rf_power_refresh))
-                            }
                         }
                         OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text(ui(R.string.wspr_frequency)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text(ui(R.string.wspr_audio_level, s.level))
@@ -356,7 +397,57 @@ class MainActivity : ComponentActivity() {
 
                     }
                     2 -> {
-                        OutlinedButton(onClick = onDemo, enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_enter)) }
+                        Text(ui(R.string.station_settings), style = MaterialTheme.typography.titleLarge)
+                        OutlinedTextField(s.call, { update(s.copy(call = it.trim().uppercase(Locale.ROOT).take(16))) }, label = { Text(ui(R.string.wspr_callsign)) }, singleLine = true, enabled = !audio.active, modifier = Modifier.fillMaxWidth())
+                        run {
+                            OutlinedTextField(
+                                value = s.grid,
+                                onValueChange = { v ->
+                                    update(s.copy(grid = formatGrid(v).take(6)))
+                                },
+                                label = { Text(ui(R.string.station_grid)) },
+                                enabled = !audio.active,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                trailingIcon = {
+                                    IconButton(onClick = {
+                                        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) getLocator()
+                                        else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    }, enabled = !audio.active, modifier = Modifier.semantics { contentDescription = ui(R.string.wspr_get_locator) }) {
+                                        val tint = if (audio.active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else MaterialTheme.colorScheme.primary
+                                        Canvas(Modifier.size(24.dp)) {
+                                            val r = size.minDimension / 2f
+                                            val w = 2.dp.toPx()
+                                            drawCircle(tint, radius = r * 0.63f, style = Stroke(w))
+                                            drawCircle(tint, radius = r * 0.16f)
+                                            for (d in listOf(Offset(1f, 0f), Offset(-1f, 0f), Offset(0f, 1f), Offset(0f, -1f))) {
+                                                drawLine(tint, center + d * (r * 0.65f), center + d * (r * 0.95f), strokeWidth = w)
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                            gpsStatus?.let { Text(it(ui), style = MaterialTheme.typography.bodySmall) }
+                        }
+                        Text(ui(R.string.wspr_power))
+                        val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
+                        Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels,
+                            enabled = !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
+                            val dbm = Station.powers[powerLabels.indexOf(it)]
+                            if (cat.powerSync) cat.setPower(dbm) else update(s.copy(power = dbm))
+                        }
+                        if (cat.powerSync) {
+                            val reading = cat.power.reading
+                            if (reading != null && reading.dial == cat.frequency)
+                                Text(ui(R.string.rf_power_readback, reading.milliwatts / 1000.0))
+                            else Text(ui(if (cat.power.failed) R.string.rf_power_failed else R.string.rf_power_wait),
+                                color = if (cat.power.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                            TextButton(onClick = { cat.refreshPower() }, enabled = cat.active && !audio.active && !cat.power.busy && !cat.tuning) {
+                                Text(ui(R.string.rf_power_refresh))
+                            }
+                        }
+                        HorizontalDivider()
+                        OutlinedButton(onClick = onDemo, enabled = !hamlibReading && !hamlibPolling && hamlibLive == null && !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_enter)) }
                         Text(ui(R.string.demo_description))
                         PrivacyLink(ui)
                         SplashSetting(ui.language)
@@ -373,14 +464,44 @@ class MainActivity : ComponentActivity() {
                         }
                         HorizontalDivider()
                         Text("CAT", style = MaterialTheme.typography.titleLarge)
-                        val modes = listOf("None (Audio / VOX)", "USB CAT", "rigctld (TCP)")
-                        Choice(modes[if (cat.none) 0 else if (cat.network) 2 else 1], modes,
-                            enabled = !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
-                            rx.stop(); cat.transport(listOf("none", "usb", "network")[modes.indexOf(it)])
+
+                        val modes = listOf("None (Audio / VOX)", "Native USB CAT", "Hamlib USB CAT (RX test)", "rigctld (TCP)")
+                        Text("CAT backend")
+                        Choice(modes[if (hamlibMode) 2 else if (cat.none) 0 else if (cat.network) 3 else 1], modes,
+                            enabled = !hamlibReading && !hamlibPolling && hamlibLive == null && !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
+                            rx.stop(); audio.stop()
+                            val index = modes.indexOf(it)
+                            hamlibMode = index == 2
+                            hamlibResult.value = ""
+                            hamlibTuneStatus.value = ""
+                            cat.transport(listOf("none", "usb", "none", "network")[index])
                         }
-                        if (cat.none) Text(ui(R.string.cat_none_hint))
+                        if (hamlibMode) {
+                            Text("RX only. TX and WSPRnet uploads disabled until CAT validation.")
+                            HamlibCatalogSettings(cat.none && !audio.active && !cat.releaseWarning,
+                                hamlibReading || hamlibPolling || hamlibLive != null, verboseInfo, { hamlibReading = it },
+                                onConnect = { hamlibTuneStatus.value = ""; hamlibLive = it }, live = hamlibLive != null,
+                                onDisconnect = { hamlibTuneTarget.set(0); hamlibLive = null; hamlibResult.value = "" }, liveReadback = hamlibReadback)
+                            if (hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) {
+                                val bands = Dial.all.filter { it.hz <= 54000000 }
+                                Text(ui(R.string.dial_choose))
+                                Choice(bands.firstOrNull { it.hz == hamlibHz }?.label ?: ui(R.string.dial_choose),
+                                    bands.map { it.label }, enabled = hamlibHz != null && !hamlibTuning) { label ->
+                                    requestHamlibTune(bands.first { it.label == label })
+                                }
+                                Text("Band B / VFO; use a fine tuning step that matches the WSPR dial frequency.")
+                            }
+                        } else if (cat.none) Text(ui(R.string.cat_none_hint))
                         else {
-                        Choice(cat.radio.label, CatRadio.entries.map { it.label }, enabled = !audio.active && !cat.power.busy) { label ->
+                        val nativeManufacturer = cat.radio.label.substringBefore(" ")
+                        val nativeManufacturers = CatRadio.entries.map { it.label.substringBefore(" ") }.distinct().sorted()
+                        Text("Manufacturer")
+                        Choice(nativeManufacturer, nativeManufacturers, enabled = !audio.active && !cat.power.busy) { manufacturer ->
+                            val model = CatRadio.entries.first { it.label.substringBefore(" ") == manufacturer }
+                            rx.stop(); cat.select(model, model.baud)
+                        }
+                        Text("Transceiver")
+                        Choice(cat.radio.label, CatRadio.entries.filter { it.label.substringBefore(" ") == nativeManufacturer }.map { it.label }, enabled = !audio.active && !cat.power.busy) { label ->
                             val model = CatRadio.entries.first { it.label == label }
                             rx.stop(); cat.select(model, model.baud)
                         }
@@ -402,7 +523,7 @@ class MainActivity : ComponentActivity() {
                                 Text(if (cat.radio == CatRadio.X6100) "Enable CAT PTT for WSPR (X6100)" else ui(R.string.ptt_enable))
                             }
                         }
-                        val rates = if (cat.radio.handheld) listOf(9600)
+                        val rates = if (cat.radio.handheld) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else if (cat.radio == CatRadio.FT897) listOf(4800, 9600, 38400)
                             else if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else listOf(4800, 9600, 19200, 38400, 115200)
@@ -446,11 +567,16 @@ class MainActivity : ComponentActivity() {
                     }
                     3 -> if (developerMode) {
                         Text("Debug", style = MaterialTheme.typography.titleLarge)
-                        Text("CAT: " + ui(cat.status) + " " + cat.detail)
+                        Text("CAT: " + if (hamlibMode) hamlibLine else ui(cat.status) + " " + cat.detail)
+                        if (hamlibMode && hamlibReadback.contains("\n\n")) {
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(hamlibReadback.substringAfter("\n\n"), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
                         Text("RX: " + ui.status(rx.status) + " · " + rx.route)
                         Text("TX: " + ui.status(audio.status))
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
-OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.powerSync && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
+OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.frequency.toIntOrNull() ?: 0, s.level, s.output) }, enabled = !hamlibMode && !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.powerSync && (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.wspr_test_tone)) }
                         if (audio.playing || audio.active) OutlinedButton(onClick = { audio.stop() }) { Text(ui(R.string.wspr_stop)) }
                         if (encoded.isNotEmpty()) {
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
@@ -527,4 +653,160 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text("${center - 100} Hz"); Text("$center Hz"); Text("${center + 100} Hz")
     }
+}
+
+@Composable private fun HamlibChoice(selected: String, choices: List<String>, enabled: Boolean = true, onChoose: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    OutlinedButton(onClick = { query = ""; open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Text(selected + "  ▾")
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(selected) },
+            text = {
+                Column {
+                    OutlinedTextField(query, { query = it }, label = { Text("Search") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val filtered = choices.filter { it.contains(query.trim(), ignoreCase = true) }
+                    Text("${filtered.size} / ${choices.size}")
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        items(filtered.size) { index ->
+                            val option = filtered[index]
+                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                open = false
+                                onChoose(option)
+                            })
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable private fun HamlibCatalogSettings(usbAllowed: Boolean, reading: Boolean, verboseInfo: Boolean, setReading: (Boolean) -> Unit,
+    onConnect: (HamlibLiveRequest) -> Unit, live: Boolean, onDisconnect: () -> Unit, liveReadback: String) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
+    val models = remember { HamlibCatalog.models }
+    if (models.isEmpty()) { Text("Hamlib catalog unavailable"); return }
+    fun manufacturerName(name: String): String = when (name.trim().lowercase(Locale.ROOT).replace(" ", "")) {
+        "rhode&schwarz", "rohde&schwarz" -> "Rohde & Schwarz"
+        "yaesu" -> "Yaesu"
+        else -> name.trim()
+    }
+    val manufacturers = remember(models) { models.map { manufacturerName(it.manufacturer) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER) }
+    var selected by remember { mutableStateOf(models.firstOrNull { it.id == prefs.getInt("model", -1) } ?: models.first()) }
+    if (verboseInfo) Text("Hamlib 4.6.2 – ${models.size} models / ${manufacturers.size} manufacturers")
+    Text("Manufacturer")
+    HamlibChoice(manufacturerName(selected.manufacturer), manufacturers, enabled = !reading) { manufacturer ->
+        selected = models.first { manufacturerName(it.manufacturer) == manufacturer }
+        prefs.edit().putInt("model", selected.id).apply()
+    }
+    Text("Transceiver")
+    val available = models.filter { manufacturerName(it.manufacturer) == manufacturerName(selected.manufacturer) }
+    fun label(model: HamlibCatalog.Model) = "${model.name} (${model.id})"
+    HamlibChoice(label(selected), available.map { label(it) }, enabled = !reading) { name ->
+        selected = available.first { label(it) == name }
+        prefs.edit().putInt("model", selected.id).apply()
+    }
+    var readback by remember(selected.id) { mutableStateOf("") }
+    val rates = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
+    var baud by remember(selected.id) { mutableIntStateOf(prefs.getInt("baud_${selected.id}", if (HamlibCatalog.isFtx(selected)) 38400 else if (HamlibCatalog.isX6100(selected)) 19200 else 9600).takeIf { it in rates } ?: 9600) }
+    if (selected.id != 1) {
+        Text("Baud rate")
+        Choice("$baud Bd", rates.map { "$it Bd" }, enabled = !reading) {
+            baud = it.substringBefore(" ").toInt()
+            prefs.edit().putInt("baud_${selected.id}", baud).apply()
+            readback = ""
+        }
+        if (!HamlibCatalog.supportsUsbRead(selected)) Text("Baud rate saved for this model; USB readback not yet implemented.")
+    }
+    var dtr by remember(selected.id) { mutableStateOf(true) }
+    var rts by remember(selected.id) { mutableStateOf(false) }
+    var timeout by remember(selected.id) { mutableIntStateOf(2000) }
+    val scope = rememberCoroutineScope()
+    if (selected.id == 1) {
+        Button(enabled = !reading, onClick = {
+            setReading(true)
+            scope.launch {
+                try {
+                    readback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { HamlibCatalog.readDummy(selected) }.getOrElse { it.message ?: "Read failed" }
+                    }
+                } finally { setReading(false) }
+            }
+        }) { Text("Read Dummy frequency and mode") }
+        Text(readback)
+    }
+    if (HamlibCatalog.supportsUsbRead(selected)) {
+        Text("Experimental ${selected.name} USB readback")
+        if (HamlibCatalog.isX6100(selected)) Text("USB port: SERIAL-B (port 2)")
+        if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.6.2 specifies 9600 Bd.")
+        val resultLine = readback.lineSequence().firstOrNull().orEmpty()
+        Text(when {
+            live && Regex("^[1-9][0-9]* Hz /").containsMatchIn(liveReadback) -> "Status: Connected"
+            live -> "Status: Connecting…"
+            reading -> "Status: Reading…"
+            resultLine.matches(Regex("[1-9][0-9]* Hz / .+ / [0-9]+ Hz")) -> "Status: Read successful (not continuously connected)"
+            resultLine.matches(Regex("[1-9][0-9]* Hz / MODE ERROR.*")) -> "Status: Frequency read; mode unavailable"
+            readback.isEmpty() -> "Status: Not tested"
+            else -> "Status: Read failed"
+        })
+        if (!usbAllowed) Text("Select None (Audio / VOX) above and stop TX before testing.")
+        if (verboseInfo) {
+            Row { Switch(dtr, { dtr = it }, enabled = !reading); Text("DTR") }
+            Row { Switch(rts, { rts = it }, enabled = !reading); Text("RTS") }
+            Choice("$timeout ms", listOf("300 ms", "1000 ms", "2000 ms", "5000 ms"), enabled = !reading) { timeout = it.substringBefore(" ").toInt() }
+        }
+        fun startRead(direct: Boolean) {
+            val model = selected
+            val speed = baud
+            val useDtr = if (verboseInfo) dtr else true
+            val useRts = if (verboseInfo) rts else false
+            val writeTimeout = if (verboseInfo) timeout else 2000
+            readback = ""
+            setReading(true)
+            scope.launch {
+                try {
+                    readback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { HamlibUsbRead.read(context.applicationContext, model, speed, useDtr, useRts, writeTimeout, direct) }.getOrElse { it.message ?: "USB read failed" }
+                    }
+                } finally { setReading(false) }
+            }
+        }
+        if (live) {
+            Button(onClick = onDisconnect) { Text("Disconnect Hamlib") }
+            if (liveReadback.isNotBlank()) Text(liveReadback.lineSequence().first())
+        } else {
+            Button(enabled = usbAllowed && !reading, onClick = {
+                readback = ""
+                onConnect(HamlibLiveRequest(selected, baud, if (verboseInfo) dtr else true,
+                    if (verboseInfo) rts else false, if (verboseInfo) timeout else 2000))
+            }) { Text("Connect Hamlib") }
+            OutlinedButton(enabled = usbAllowed && !reading, onClick = { startRead(false) }) { Text("Read frequency and mode") }
+            if (liveReadback.isNotBlank()) Text(liveReadback.lineSequence().first())
+        }
+        if (verboseInfo && HamlibCatalog.isThd74(selected)) {
+            OutlinedButton(enabled = usbAllowed && !reading, onClick = { startRead(true) }) { Text("Test CAT without Hamlib") }
+        }
+        if (readback.isNotEmpty()) {
+            Text(if (verboseInfo || !resultLine.startsWith("ERROR")) resultLine else "CAT read failed. Enable Verbose Info for details.")
+            val diagnostics = readback.substringAfter("\n\n", "")
+            if (verboseInfo && diagnostics.isNotBlank()) {
+                OutlinedButton(onClick = {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("CAT diagnostics", readback))
+                }) { Text("Copy diagnostics") }
+                Text("CAT diagnostics", style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(diagnostics, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+    Text("Hamlib RX only. No TX control through Hamlib.")
 }

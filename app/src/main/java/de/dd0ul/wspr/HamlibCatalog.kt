@@ -1,0 +1,34 @@
+package de.dd0ul.wspr
+
+internal object HamlibCatalog {
+    data class Model(val id: Int, val manufacturer: String, val name: String)
+    private external fun nativeRead(model: Int, endpoint: String, observer: java.util.function.Predicate<String>?, tune: java.util.function.LongSupplier?, tuneResult: java.util.function.Consumer<String>?): String
+    @Synchronized fun readDummy(model: Model): String {
+        require(model.id == 1) { "Only Dummy is enabled in this test stage" }
+        check(models.isNotEmpty())
+        return nativeRead(model.id, "", null, null, null)
+    }
+    fun isFtx(model: Model): Boolean = model.manufacturer.equals("Yaesu", true) &&
+        model.name.replace("-", "").replace(" ", "").equals("FTX1", true)
+    fun isThd74(model: Model): Boolean = model.manufacturer.equals("Kenwood", true) &&
+        model.name.replace("-", "").replace(" ", "").equals("THD74", true)
+    fun isX6100(model: Model): Boolean = model.id == 3087
+    fun supportsUsbRead(model: Model): Boolean = isFtx(model) || isThd74(model) || isX6100(model)
+    @Synchronized fun readUsb(model: Model, endpoint: String, observer: java.util.function.Predicate<String>? = null,
+        tune: java.util.function.LongSupplier? = null, tuneResult: java.util.function.Consumer<String>? = null): String {
+        require(supportsUsbRead(model))
+        check(models.isNotEmpty())
+        return nativeRead(model.id, endpoint, observer, tune, tuneResult)
+    }
+    private external fun nativeModels(): ArrayList<String>
+    val models: List<Model> by lazy {
+        try {
+            System.loadLibrary("hamlib")
+            System.loadLibrary("hamlibcatalog")
+            nativeModels().mapNotNull { row ->
+                val p = row.split('\t', limit = 3)
+                if (p.size != 3) null else p[0].toIntOrNull()?.let { Model(it, p[1], p[2]) }
+            }.distinctBy { it.id }.sortedWith(compareBy<Model, String>(String.CASE_INSENSITIVE_ORDER) { it.manufacturer }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        } catch (_: LinkageError) { emptyList() }
+    }
+}

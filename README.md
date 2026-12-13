@@ -132,6 +132,11 @@ WSPR transmissions start on even UTC minutes and last approximately 111 seconds.
 
 ## Radio control
 
+### Native Hamlib integration (experimental)
+
+The Android Hamlib integration is intended for transceiver CAT control only. Antenna rotator and external antenna tuner control are outside the scope of the app. This does not disable autonomous tuner operation on the transceiver. Native Hamlib compilation and Android USB transport are still under development; the existing CAT drivers remain available.
+
+
 ### Direct USB CAT
 
 In Settings select USB CAT, the radio profile and matching serial parameters, then connect the USB data cable. CAT connects automatically when possible; use Retry CAT connection if needed. Approve Android USB access when prompted. Verify the displayed VFO frequency before selecting a WSPR band or enabling PTT.

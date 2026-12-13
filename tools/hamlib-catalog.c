@@ -1,0 +1,148 @@
+#include <jni.h>
+#include <hamlib/rig.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <string.h>
+struct trace_buffer { char text[24000]; size_t used; };
+static int capture_trace(enum rig_debug_level_e level, rig_ptr_t arg, const char *fmt, va_list ap) {
+    (void)level;
+    struct trace_buffer *t = arg;
+    size_t left = sizeof(t->text) - t->used;
+    if (left <= 1) return 0;
+    int n = vsnprintf(t->text + t->used, left, fmt, ap);
+    if (n > 0) t->used += (size_t)n < left ? (size_t)n : left - 1;
+    return n;
+}
+struct catalog { JNIEnv *env; jobject list; jmethodID add; };
+static int model(const struct rig_caps *caps, void *data) {
+    struct catalog *c = data;
+    char row[1024];
+    snprintf(row, sizeof(row), "%d\t%s\t%s", (int)caps->rig_model, caps->mfg_name, caps->model_name);
+    jstring s = (*c->env)->NewStringUTF(c->env, row);
+    if (!s) return 0;
+    (*c->env)->CallBooleanMethod(c->env, c->list, c->add, s);
+    (*c->env)->DeleteLocalRef(c->env, s);
+    return !(*c->env)->ExceptionCheck(c->env);
+}
+JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *env, jobject self) {
+    (void)self;
+    jclass cls = (*env)->FindClass(env, "java/util/ArrayList");
+    if (!cls) return NULL;
+    jmethodID ctor = (*env)->GetMethodID(env, cls, "<init>", "()V");
+    jmethodID add = (*env)->GetMethodID(env, cls, "add", "(Ljava/lang/Object;)Z");
+    if (!ctor || !add) return NULL;
+    jobject list = (*env)->NewObject(env, cls, ctor);
+    if (!list) return NULL;
+    rig_set_debug(RIG_DEBUG_NONE);
+    if (rig_load_all_backends() != RIG_OK) return list;
+    struct catalog c = {env, list, add};
+    rig_list_foreach(model, &c);
+    return list;
+}
+
+/* Explicit RX-only tuning; no PTT or transmit/tuner calls are exposed. */
+static void tune_thd74(RIG *rig, jlong target, char *out, size_t size) {
+    if (strcmp(rig->caps->model_name, "TH-D74") != 0 || target < 100000 || target > 54000000) {
+        snprintf(out, size, "Tune failed: unsupported RX target"); return;
+    }
+    vfo_t vfo = RIG_VFO_NONE;
+    int rc = rig_get_vfo(rig, &vfo);
+    if (rc != RIG_OK || vfo != RIG_VFO_B) {
+        snprintf(out, size, "Tune failed: select Band B and VFO on the radio"); return;
+    }
+    shortfreq_t step = 0;
+    rc = rig_get_ts(rig, RIG_VFO_B, &step);
+    if (rc != RIG_OK || step <= 0) {
+        snprintf(out, size, "Tune failed: cannot read tuning step (%d)", rc); return;
+    }
+    if (target % step != 0) {
+        snprintf(out, size, "Tune failed: select a fine tuning step for %lld Hz (current %ld Hz)",
+                 (long long)target, (long)step); return;
+    }
+    rc = rig_set_freq(rig, RIG_VFO_B, (freq_t)target);
+    if (rc != RIG_OK) {
+        snprintf(out, size, "Tune failed: set frequency (%d)", rc); return;
+    }
+    rmode_t mode = RIG_MODE_NONE;
+    pbwidth_t width = 0;
+    rc = rig_get_mode(rig, RIG_VFO_B, &mode, &width);
+    if (rc != RIG_OK || mode != RIG_MODE_USB) {
+        rc = rig_set_mode(rig, RIG_VFO_B, RIG_MODE_USB, RIG_PASSBAND_NOCHANGE);
+        if (rc != RIG_OK) {
+            snprintf(out, size, "Tune failed: set USB mode (%d)", rc); return;
+        }
+    }
+    freq_t actual = 0;
+    mode = RIG_MODE_NONE;
+    int f = rig_get_freq(rig, RIG_VFO_B, &actual);
+    int m = rig_get_mode(rig, RIG_VFO_B, &mode, &width);
+    if (f == RIG_OK && m == RIG_OK && actual == (freq_t)target && mode == RIG_MODE_USB)
+        snprintf(out, size, "Tuned and verified: %.0f Hz / USB", (double)actual);
+    else snprintf(out, size, "Tune not verified: %.0f Hz / %s (frequency=%d mode=%d)",
+                  (double)actual, rig_strrmode(mode), f, m);
+}
+
+JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *env, jobject self, jint model, jstring endpoint, jobject observer, jobject tune, jobject tuneResult) {
+    (void)self;
+    char result[256];
+    RIG *rig = rig_init(model);
+    if (!rig) return (*env)->NewStringUTF(env, "ERROR: rig_init");
+    const char *path = (*env)->GetStringUTFChars(env, endpoint, NULL);
+    if (!path) { rig_cleanup(rig); return NULL; }
+    struct trace_buffer trace = {{0}, 0};
+    rig_set_debug_callback(capture_trace, &trace);
+    rig_set_debug(RIG_DEBUG_TRACE);
+    int rc = RIG_OK;
+    if (*path) rc = rig_set_conf(rig, rig_token_lookup(rig, "rig_pathname"), path);
+    (*env)->ReleaseStringUTFChars(env, endpoint, path);
+    if (rc == RIG_OK) rc = rig_open(rig);
+    if (rc == RIG_OK) {
+        jmethodID test = observer ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, observer), "test", "(Ljava/lang/Object;)Z") : NULL;
+        jmethodID next = tune ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, tune), "getAsLong", "()J") : NULL;
+        jmethodID report = tuneResult ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, tuneResult), "accept", "(Ljava/lang/Object;)V") : NULL;
+        if (next && report) rig_set_cache_timeout_ms(rig, HAMLIB_CACHE_ALL, 0);
+        do {
+        if (next && report && !(*env)->ExceptionCheck(env)) {
+            jlong target = (*env)->CallLongMethod(env, tune, next);
+            if ((*env)->ExceptionCheck(env)) break;
+            if (target > 0) {
+                char status[256];
+                tune_thd74(rig, target, status, sizeof(status));
+                jstring msg = (*env)->NewStringUTF(env, status);
+                if (!msg) break;
+                (*env)->CallVoidMethod(env, tuneResult, report, msg);
+                (*env)->DeleteLocalRef(env, msg);
+                if ((*env)->ExceptionCheck(env)) break;
+            }
+        }
+        freq_t freq = 0;
+        rmode_t mode = RIG_MODE_NONE;
+        pbwidth_t width = 0;
+        int f = rig_get_freq(rig, RIG_VFO_CURR, &freq);
+        int m = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
+        if (f == RIG_OK && freq > 0 && m == RIG_OK)
+            snprintf(result, sizeof(result), "%.0f Hz / %s / %ld Hz", (double)freq, rig_strrmode(mode), (long)width);
+        else if (f == RIG_OK && freq > 0)
+            snprintf(result, sizeof(result), "%.0f Hz / MODE ERROR %d: %s", (double)freq, m, rigerror(m));
+        else snprintf(result, sizeof(result), "ERROR: frequency=%d (%s), mode=%d (%s)", f, rigerror(f), m, rigerror(m));
+        if (!test || f != RIG_OK || freq <= 0 || (*env)->ExceptionCheck(env)) break;
+        jstring sample = (*env)->NewStringUTF(env, result);
+        if (!sample) break;
+        jboolean keep = (*env)->CallBooleanMethod(env, observer, test, sample);
+        (*env)->DeleteLocalRef(env, sample);
+        if ((*env)->ExceptionCheck(env) || !keep) break;
+        } while (1);
+        rig_close(rig);
+    } else snprintf(result, sizeof(result), "ERROR: open/config=%d (%s)", rc, rigerror(rc));
+    rig_cleanup(rig);
+    rig_set_debug(RIG_DEBUG_NONE);
+    rig_set_debug_callback(NULL, NULL);
+    if ((*env)->ExceptionCheck(env)) return NULL;
+    char output[24576];
+    for (size_t i = 0; i < trace.used; ++i) {
+        unsigned char c = (unsigned char)trace.text[i];
+        if (c >= 127 || (c < 32 && c != '\n' && c != '\r' && c != '\t')) trace.text[i] = '?';
+    }
+    snprintf(output, sizeof(output), "%s\n\nHamlib trace:\n%s", result, trace.text);
+    return (*env)->NewStringUTF(env, output);
+}

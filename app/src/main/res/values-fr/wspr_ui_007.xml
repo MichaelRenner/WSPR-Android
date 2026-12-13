@@ -124,4 +124,6 @@
     <string name="cat_handheld_mode">Bande B : sélectionner VFO et USB</string>
     <string name="wspr_possible_tx">Prochain TX possible : %1$s · %2$s s</string>
     <string name="wspr_tx_preparing">Préparation du prochain TX…</string>
+    <string name="station_settings">Station</string>
+    <string name="station_grid">Locator (4 ou 6 caractères)</string>
 </resources>
