@@ -701,7 +701,6 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     val manufacturers = remember(models) { models.map { manufacturerName(it.manufacturer) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER) }
     var selected by remember { mutableStateOf(models.firstOrNull { it.id == prefs.getInt("model", -1) } ?: models.first()) }
     if (verboseInfo) Text("Hamlib 4.6.2 – ${models.size} models / ${manufacturers.size} manufacturers")
-    if (verboseInfo && models.none { HamlibCatalog.isFtx(it) }) Text("FTX-1 not found in loaded Hamlib catalog")
     Text("Manufacturer")
     HamlibChoice(manufacturerName(selected.manufacturer), manufacturers, enabled = !reading) { manufacturer ->
         selected = models.first { manufacturerName(it.manufacturer) == manufacturer }
@@ -716,7 +715,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
     var readback by remember(selected.id) { mutableStateOf("") }
     val rates = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
-    var baud by remember(selected.id) { mutableIntStateOf(prefs.getInt("baud_${selected.id}", if (HamlibCatalog.isFtx(selected)) 38400 else 9600).takeIf { it in rates } ?: 9600) }
+    var baud by remember(selected.id) { mutableIntStateOf(prefs.getInt("baud_${selected.id}", if (HamlibCatalog.isFtx(selected)) 38400 else if (HamlibCatalog.isX6100(selected)) 19200 else 9600).takeIf { it in rates } ?: 9600) }
     if (selected.id != 1) {
         Text("Baud rate")
         Choice("$baud Bd", rates.map { "$it Bd" }, enabled = !reading) {
@@ -745,10 +744,12 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
     if (HamlibCatalog.supportsUsbRead(selected)) {
         Text("Experimental ${selected.name} USB readback")
+        if (HamlibCatalog.isX6100(selected)) Text("USB port: SERIAL-B (port 2)")
         if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.6.2 specifies 9600 Bd.")
         val resultLine = readback.lineSequence().firstOrNull().orEmpty()
         Text(when {
-            live -> "Status: Live readback"
+            live && Regex("^[1-9][0-9]* Hz /").containsMatchIn(liveReadback) -> "Status: Connected"
+            live -> "Status: Connecting…"
             reading -> "Status: Reading…"
             resultLine.matches(Regex("[1-9][0-9]* Hz / .+ / [0-9]+ Hz")) -> "Status: Read successful (not continuously connected)"
             resultLine.matches(Regex("[1-9][0-9]* Hz / MODE ERROR.*")) -> "Status: Frequency read; mode unavailable"
