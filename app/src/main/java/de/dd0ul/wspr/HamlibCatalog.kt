@@ -12,7 +12,8 @@ internal object HamlibCatalog {
         model.name.replace("-", "").replace(" ", "").equals("FTX1", true)
     fun isThd74(model: Model): Boolean = model.manufacturer.equals("Kenwood", true) &&
         model.name.replace("-", "").replace(" ", "").equals("THD74", true)
-    fun supportsUsbRead(model: Model): Boolean = isFtx(model) || isThd74(model)
+    fun isX6100(model: Model): Boolean = model.id == 3087
+    fun supportsUsbRead(model: Model): Boolean = isFtx(model) || isThd74(model) || isX6100(model)
     @Synchronized fun readUsb(model: Model, endpoint: String, observer: java.util.function.Predicate<String>? = null,
         tune: java.util.function.LongSupplier? = null, tuneResult: java.util.function.Consumer<String>? = null): String {
         require(supportsUsbRead(model))
