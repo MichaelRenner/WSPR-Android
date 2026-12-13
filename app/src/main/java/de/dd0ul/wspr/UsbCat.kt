@@ -203,7 +203,9 @@ internal class UsbCat(private val context: Context) {
                             val mode = readX6100(intArrayOf(0x26, 0)) { X6100Ptt.digitalUsb(it) != null }
                             if (mode == null || X6100Ptt.digitalUsb(mode) != true)
                                 throw IOException("X6100: select U-DIG before TX")
-                        }, txConfirmAttempts = 3)
+                        }, txConfirmAttempts = 5, beforeConfirm = { attempt ->
+                            Thread.sleep(if (attempt == 0) 300L else 200L)
+                        })
                     else FtxPtt(::writeCat, ::txState)
                     var owner: Any? = null
                     try {
