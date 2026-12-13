@@ -41,7 +41,7 @@ internal object HamlibUsbRead {
         }
         val port = if (handheld) CdcAcmSerialDriver(device).ports.singleOrNull()
             ?: error("Expected one TH-D74 USB CDC port")
-        else Cp21xxSerialDriver(device).ports[0]
+        else Cp21xxSerialDriver(device).ports[if (HamlibCatalog.isX6100(model)) 1 else 0]
         val connection = usb.openDevice(device) ?: error("USB open failed")
         val trace = StringBuilder()
         fun record(message: String) = synchronized(trace) { if (trace.length < 12000) trace.append(message.take(500)).append('\n') }
