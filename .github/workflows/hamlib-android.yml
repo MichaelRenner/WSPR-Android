@@ -129,12 +129,6 @@ jobs:
           bash tools/build-hamlib-catalog.sh
           bash tools/build-wsprd.sh
           python3 tools/test-rigctld-guard.py
-          # Repair only the missing test dependencies, retaining the rest of the cache.
-          cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2"
-          rm -rf "$cache/files-2.1/junit/junit/4.13.2" "$cache/files-2.1/org.hamcrest/hamcrest-core/1.3"
-          for metadata in "$cache"/metadata-*/descriptors; do
-            rm -rf "$metadata/junit/junit/4.13.2" "$metadata/org.hamcrest/hamcrest-core/1.3"
-          done
           gradle testDebugUnitTest assembleDebug
         env:
           WSPRD_HOST: ${{ github.workspace }}/build/wsprd-host/wsprd
