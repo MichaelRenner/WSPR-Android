@@ -136,11 +136,15 @@ WSPR for Android can be connected to a transceiver in several ways. The followin
 
 ### Single-cable setup
 
+![Single-cable setup](docs/wiring/single-cable.png)
+
 A single USB data cable carries TX/RX audio and CAT commands, including frequency control and PTT, provided the radio and the selected backend support these functions. RF power can also be synchronized where supported. Depending on the phone, radio and cable, an OTG adapter may be required at the phone end; this has been observed with the Xiegu X6100.
 
 In Settings, select USB CAT, the appropriate radio/backend and audio input/output. Allow USB access when prompted. This configuration is particularly convenient for portable operation without a computer.
 
 ### Audio + network CAT setup
+
+![Audio + network CAT setup](docs/wiring/network-cat.png)
 
 A notebook or another computer runs Hamlib's `rigctld`. Configure the radio model, serial interface, baud rate and PTT method on that computer. For example, on Linux:
 
@@ -155,6 +159,8 @@ This is an illustrative X6100 configuration; replace the model ID, device path, 
 Use a trusted local network, do not expose unauthenticated rigctld to the Internet, and configure a radio TX timeout before enabling CAT PTT. See [Network CAT](NETWORK-CAT.md) for further details.
 
 ### Audio / VOX setup
+
+![Audio / VOX setup](docs/wiring/audio-vox.png)
 
 For radios without a suitable CAT or USB audio interface, connect the phone via a suitable audio adapter/interface to the radio's microphone (MIC) input and, for reception, its speaker/headphone output or a suitable DATA/ACC audio connection. The adapter may provide USB audio conversion, level matching, impedance matching and galvanic isolation as needed. The microphone connection alone provides only the TX audio path.
 

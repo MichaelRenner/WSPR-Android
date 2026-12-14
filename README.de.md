@@ -136,11 +136,15 @@ WSPR for Android bietet verschiedene Möglichkeiten, ein Android-Gerät mit eine
 
 ### Single-cable setup – vollständige Steuerung über USB
 
+![Single-cable setup](docs/wiring/single-cable.png)
+
 Ein einziges USB-Datenkabel überträgt die Audiosignale für RX/TX und die CAT-Befehle einschliesslich Frequenzsteuerung und PTT, sofern das Funkgerät und das gewählte Backend diese Funktionen unterstützen. Auch die Sendeleistung kann bei entsprechender Unterstützung synchronisiert werden. Abhängig vom Smartphone, Transceiver und Kabel kann am Telefon ein OTG-Adapter notwendig sein. Dies hat sich beispielsweise beim Xiegu X6100 gezeigt.
 
 In Settings USB CAT, das passende Funkgerätemodell bzw. Backend sowie Audioeingang und -ausgang auswählen. Den USB-Zugriff erlauben. Besonders für den Portabelbetrieb ohne Computer ist diese Variante praktisch.
 
 ### Audio + network CAT setup – Steuerung über das Netzwerk
+
+![Audio + network CAT setup](docs/wiring/network-cat.png)
 
 Auf einem Notebook oder einem anderen Computer läuft der zu Hamlib gehörende Dienst `rigctld`. Dort werden Funkgerätemodell, serielle Schnittstelle, Übertragungsgeschwindigkeit und PTT-Methode konfiguriert. Beispiel unter Linux:
 
@@ -155,6 +159,8 @@ Dies ist eine beispielhafte Konfiguration für das X6100; Modellnummer, Gerätep
 Nur in einem vertrauenswürdigen lokalen Netzwerk betreiben; keine ungeschützten rigctld-Ports im Internet freigeben. Vor dem Aktivieren von CAT-PTT einen TX-Timeout am Funkgerät konfigurieren. Weitere Informationen: [Network CAT](NETWORK-CAT.md).
 
 ### Audio / VOX setup – Betrieb ohne CAT-Steuerung
+
+![Audio / VOX setup](docs/wiring/audio-vox.png)
 
 Auch Funkgeräte ohne geeignete CAT- oder USB-Audio-Schnittstelle lassen sich grundsätzlich verwenden. Die Audiosignale werden über einen passenden Adapter zur Mikrofonbuchse (MIC) und für den Empfang gegebenenfalls von der Lautsprecher-/Kopfhörerbuchse oder einem geeigneten DATA-/ACC-Audioanschluss geführt. Je nach Ausführung übernimmt der Adapter USB-Audiowandlung, NF-Pegel- und Impedanzanpassung sowie galvanische Trennung. Die Mikrofonbuchse allein stellt nur den Sendeweg bereit.
 

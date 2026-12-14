@@ -136,11 +136,15 @@ WSPR for Android offre plusieurs possibilités de connexion entre un appareil An
 
 ### Single-cable setup – commande complète par USB
 
+![Single-cable setup](docs/wiring/single-cable.png)
+
 Un seul câble USB de données transporte l'audio RX/TX et les commandes CAT, notamment la fréquence et le PTT, si le poste et le backend sélectionné prennent en charge ces fonctions. La puissance RF peut également être synchronisée si elle est prise en charge. Selon le téléphone, le poste et le câble, un adaptateur OTG peut être nécessaire côté téléphone ; ce cas a notamment été observé avec le Xiegu X6100.
 
 Dans Settings, sélectionner USB CAT, le modèle/backend approprié ainsi que l'entrée et la sortie audio. Autoriser l'accès USB. Cette configuration est particulièrement pratique en portable, sans ordinateur.
 
 ### Audio + network CAT setup – commande via le réseau
+
+![Audio + network CAT setup](docs/wiring/network-cat.png)
 
 Un ordinateur portable ou un autre ordinateur exécute le service Hamlib `rigctld`. Configurer le modèle du poste, l'interface série, le débit et la méthode PTT sur cet ordinateur. Exemple sous Linux :
 
@@ -155,6 +159,8 @@ Cette configuration du X6100 est donnée à titre d'exemple ; adapter le numéro
 Utiliser un réseau local de confiance et ne pas exposer de ports rigctld non authentifiés à Internet. Configurer une temporisation maximale d'émission sur le poste avant d'activer le PTT par CAT. Voir [Network CAT](NETWORK-CAT.md).
 
 ### Audio / VOX setup – fonctionnement sans CAT
+
+![Audio / VOX setup](docs/wiring/audio-vox.png)
 
 Les postes sans interface CAT ou audio USB appropriée peuvent également être utilisés. Un adaptateur audio adapté relie le téléphone à l'entrée microphone (MIC) du poste et, pour la réception, à la sortie haut-parleur/casque ou à une connexion audio DATA/ACC appropriée. Selon le matériel, l'adaptateur peut assurer la conversion audio USB, l'adaptation des niveaux et des impédances ainsi que l'isolation galvanique. La prise microphone seule ne fournit que le trajet audio d'émission.
 
