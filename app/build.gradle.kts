@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "de.dd0ul.wspr"
     compileSdk = 35
-    defaultConfig { applicationId = "de.dd0ul.wspr"; minSdk = 29; targetSdk = 35; versionCode = 41; versionName = "0.2.10" }
+    defaultConfig { applicationId = "de.dd0ul.wspr"; minSdk = 29; targetSdk = 35; versionCode = 42; versionName = "0.2.11" }
     sourceSets.getByName("main").assets.srcDir(rootProject.file("docs"))
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/wsprdJniLibs"))
     packaging { jniLibs { useLegacyPackaging = true } }

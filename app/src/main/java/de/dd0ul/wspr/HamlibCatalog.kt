@@ -23,6 +23,7 @@ internal object HamlibCatalog {
         return nativeRead(model.id, endpoint, observer, tune, tuneResult)
     }
     private external fun nativeModels(): ArrayList<String>
+    var loadError: String? = null; private set
     val models: List<Model> by lazy {
         try {
             System.loadLibrary("hamlib")
@@ -31,6 +32,6 @@ internal object HamlibCatalog {
                 val p = row.split('\t', limit = 3)
                 if (p.size != 3) null else p[0].toIntOrNull()?.let { Model(it, p[1], p[2]) }
             }.distinctBy { it.id }.sortedWith(compareBy<Model, String>(String.CASE_INSENSITIVE_ORDER) { it.manufacturer }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-        } catch (_: LinkageError) { emptyList() }
+        } catch (e: LinkageError) { loadError = e.toString(); android.util.Log.e("HamlibCatalog", "Native load failed", e); emptyList() }
     }
 }

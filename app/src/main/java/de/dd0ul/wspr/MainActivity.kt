@@ -706,7 +706,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
     val models = remember { HamlibCatalog.models }
-    if (models.isEmpty()) { Text("Hamlib catalog unavailable"); return }
+    if (models.isEmpty()) { Text("Hamlib catalog unavailable: " + (HamlibCatalog.loadError ?: "Native catalog returned no models")); return }
     fun manufacturerName(name: String): String = when (name.trim().lowercase(Locale.ROOT).replace(" ", "")) {
         "rhode&schwarz", "rohde&schwarz" -> "Rohde & Schwarz"
         "yaesu" -> "Yaesu"
