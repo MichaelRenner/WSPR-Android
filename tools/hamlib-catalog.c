@@ -147,8 +147,10 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
             size_t used = strlen(result);
             if (lp == RIG_OK && pw == RIG_OK)
                 snprintf(result + used, sizeof(result) - used, " / RF power: %.3g W", mw / 1000.0);
+            else if (lp == RIG_OK)
+                snprintf(result + used, sizeof(result) - used, " / RF power raw: %.6f (conversion %d)", (double)level.f, pw);
             else
-                snprintf(result + used, sizeof(result) - used, " / RF power unavailable (%d/%d)", lp, pw);
+                snprintf(result + used, sizeof(result) - used, " / RF power read error (%d)", lp);
         }
         if (!test || f != RIG_OK || freq <= 0 || (*env)->ExceptionCheck(env)) break;
         jstring sample = (*env)->NewStringUTF(env, result);
