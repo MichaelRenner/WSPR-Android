@@ -8,6 +8,23 @@ internal class CatController(context: Context) {
     private val prefs = context.getSharedPreferences("network_cat", Context.MODE_PRIVATE)
     private val usb = UsbCat(context)
     private val net = NetworkCat()
+    // Hamlib uses the existing live USB session, never a second serial connection.
+    internal interface HamlibSession {
+        val active: Boolean
+        val frequency: Long?
+        fun powerReady(dbm: Int): Boolean
+        fun requestPtt(): Any
+        fun isKeyed(token: Any): Boolean
+        fun releasePtt()
+    }
+    private var hamlibSession: HamlibSession? = null
+    internal fun attachHamlib(session: HamlibSession?) {
+        if (hamlibSession !== session) {
+            hamlibSession?.releasePtt()
+            hamlibSession = session
+        }
+    }
+
     var network by mutableStateOf(prefs.getBoolean("network", false)); private set
     var none by mutableStateOf(prefs.getBoolean("none", false)); private set
     var powerSync by mutableStateOf(prefs.getBoolean("power_sync", false) && !none); private set
