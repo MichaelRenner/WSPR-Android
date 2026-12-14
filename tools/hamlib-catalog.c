@@ -138,6 +138,18 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         else if (f == RIG_OK && freq > 0)
             snprintf(result, sizeof(result), "%.0f Hz / MODE ERROR %d: %s", (double)freq, m, rigerror(m));
         else snprintf(result, sizeof(result), "ERROR: frequency=%d (%s), mode=%d (%s)", f, rigerror(f), m, rigerror(m));
+        /* Read configured RF power, not instantaneous forward power. */
+        if (f == RIG_OK && freq > 0 && m == RIG_OK && strcmp(rig->caps->mfg_name, "Yaesu") == 0) {
+            value_t level = {0};
+            unsigned int mw = 0;
+            int lp = rig_get_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, &level);
+            int pw = lp == RIG_OK ? rig_power2mW(rig, &mw, level.f, freq, mode) : lp;
+            size_t used = strlen(result);
+            if (lp == RIG_OK && pw == RIG_OK)
+                snprintf(result + used, sizeof(result) - used, " / RF power: %.3g W", mw / 1000.0);
+            else
+                snprintf(result + used, sizeof(result) - used, " / RF power unavailable (%d/%d)", lp, pw);
+        }
         if (!test || f != RIG_OK || freq <= 0 || (*env)->ExceptionCheck(env)) break;
         jstring sample = (*env)->NewStringUTF(env, result);
         if (!sample) break;
