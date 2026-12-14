@@ -245,7 +245,22 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val txCountdown = scheduledTx ?: nextPossibleTx
     val txSeconds = ((txCountdown.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(0L) + 999L) / 1000L
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
-    Scaffold(bottomBar = { Column {
+    Scaffold(topBar = {
+        Surface(tonalElevation = 3.dp) {
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (audio.playing) {
+                    LinearProgressIndicator(progress = { (Math.floorMod(now.toEpochMilli(), 120000L) / 120000f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE53935))
+                }
+                if (rx.active && !audio.playing) {
+                    val firstSlot = rx.firstEligibleSlotMillis
+                    if (firstSlot != null) {
+                        val timing = RxTiming.progress(now.toEpochMilli(), firstSlot)
+                        if (!timing.waiting) LinearProgressIndicator(progress = { timing.fraction }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF32B65C))
+                    }
+                }
+            }
+        }
+    }, bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = !hamlibMode && !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
                     Text(ui.status(audio.status))
@@ -287,16 +302,6 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().padding(padding),
             verticalAlignment = Alignment.Top) { page ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (page == 0 && audio.playing) {
-                    LinearProgressIndicator(progress = { (Math.floorMod(now.toEpochMilli(), 120000L) / 120000f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE53935))
-                }
-                if (page == 1 && rx.active && !audio.playing) {
-                    val firstSlot = rx.firstEligibleSlotMillis
-                    if (firstSlot != null) {
-                        val timing = RxTiming.progress(now.toEpochMilli(), firstSlot)
-                        if (!timing.waiting) LinearProgressIndicator(progress = { timing.fraction }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF32B65C))
-                    }
-                }
                 Text("WSPR for Android", style = MaterialTheme.typography.headlineSmall)
                 Text(ui(R.string.wspr_version, context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"), style = MaterialTheme.typography.labelMedium)
                 Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
