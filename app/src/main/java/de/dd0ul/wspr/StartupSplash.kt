@@ -45,6 +45,7 @@ import kotlinx.coroutines.delay
             Image(logo, contentDescription = "WSPR", modifier = Modifier.size(120.dp))
             Spacer(Modifier.height(20.dp))
             Text("WSPR for Android", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Text("v" + (context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"), style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(16.dp))
             Text(description, textAlign = TextAlign.Center)
             Spacer(Modifier.height(24.dp))

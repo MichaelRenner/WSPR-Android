@@ -117,6 +117,15 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val hamlibReadback by hamlibResult.collectAsState()
     val hamlibLine = hamlibReadback.lineSequence().firstOrNull().orEmpty()
     val hamlibHz = if (hamlibMode && foreground && hamlibLive != null && !hamlibTuning) Regex("^([1-9][0-9]*) Hz /").find(hamlibLine)?.groupValues?.get(1)?.toLongOrNull() else null
+    val hamlibPowerMw = if (hamlibHz != null && hamlibLive?.model?.id == 1051)
+        Regex("RF power: ([0-9]+(?:[.][0-9]+)?) W").find(hamlibLine)?.groupValues?.get(1)?.toDoubleOrNull()?.let { (it * 1000).toInt() }?.takeIf { it > 0 }
+        else null
+    LaunchedEffect(hamlibPowerMw) {
+        hamlibPowerMw?.let {
+            val best = RfPower.bestMatch(it)
+            if (best != s.power) update(s.copy(power = best))
+        }
+    }
     LaunchedEffect(foreground, hamlibMode, hamlibLive) {
         val request = hamlibLive
         if (!foreground || !hamlibMode || request == null) {
