@@ -234,12 +234,19 @@ internal class UsbCat(private val context: Context) {
                                     when (x6100State()) {
                                         0 -> throw IOException("X6100: radio returned to RX")
                                         1 -> { confirmedTx = true; break }
-                                        else -> trace("TX status timeout ($attempt/3)")
+                                        else -> {
+                                            trace("TX status timeout ($attempt/3)")
+                                            if (attempt < 3) {
+                                                val retryAt = SystemClock.elapsedRealtime() + 500
+                                                while (session == generation && wanted === request &&
+                                                    SystemClock.elapsedRealtime() < retryAt) Thread.sleep(15)
+                                            }
+                                        }
                                     }
                                 }
                                 if (session != generation || wanted !== request) continue
                                 if (!confirmedTx) throw IOException("X6100: TX state unconfirmed after 3 queries")
-                                val next = SystemClock.elapsedRealtime() + 250
+                                val next = SystemClock.elapsedRealtime() + 1500
                                 while (session == generation && wanted === request && SystemClock.elapsedRealtime() < next)
                                     Thread.sleep(15)
                                 continue
