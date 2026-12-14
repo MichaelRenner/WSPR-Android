@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HamlibPttSessionTest {
-    private fun session(now: () -> Long = { 0L }) = HamlibPttSession(now).also {
+    private fun session(now: () -> Long = { 0L }) = HamlibPttSession(now = now).also {
         it.onSample("14095600 Hz / USB / 2400 Hz / RF power: 5 W")
         assertEquals(HamlibCatalog.PTT_READ, it.nextCommand())
         it.onResult("PTT: OFF")

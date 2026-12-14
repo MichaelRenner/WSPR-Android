@@ -37,7 +37,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     private var txBand: ReportBand? = null
     private var target = 0L
     // Keep the UTC WSPR start unchanged; allow the selected CAT backend to key up first.
-    internal val txLeadMs get() = if (cat.hamlibTx) 3000L else if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 4000L else 1000L
+    internal val txLeadMs get() = if (cat.hamlibTx) cat.hamlibLeadMs else if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 4000L else 1000L
     private var preRollMs = 1000L
     private val preRollFrames get() = (WsprAudio.RATE * preRollMs / 1000L).toInt()
     private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -81,7 +81,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             if (!cat.none && !cat.network && cat.radio == CatRadio.X6100)
                 check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select X6100 USB audio output in Settings" }
             if (cat.hamlibTx)
-                check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select FTX-1 USB audio output in Settings" }
+                check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select transceiver USB audio output in Settings" }
             preRollMs = txLeadMs
             val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(WsprAudio.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())

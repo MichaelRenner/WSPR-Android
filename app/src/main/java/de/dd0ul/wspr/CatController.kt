@@ -10,6 +10,7 @@ internal class CatController(context: Context) {
     private val net = NetworkCat()
     // Hamlib uses the existing live USB session, never a second serial connection.
     internal interface HamlibSession {
+        val leadMs: Long
         val active: Boolean
         val ready: Boolean
         val releaseWarning: Boolean
@@ -23,6 +24,7 @@ internal class CatController(context: Context) {
     private var hamlibSession by mutableStateOf<HamlibSession?>(null)
     private var hamlibReleaseUnconfirmed by mutableStateOf(false)
     val hamlibTx get() = hamlibSession != null
+    val hamlibLeadMs get() = hamlibSession?.leadMs ?: 3000L
     val hamlibTxReady get() = hamlibSession?.ready == true && !releaseWarning
     internal fun attachHamlib(session: HamlibSession?) {
         if (hamlibSession === session) return

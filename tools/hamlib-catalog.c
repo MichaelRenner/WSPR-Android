@@ -40,6 +40,14 @@ JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *
     return list;
 }
 
+/* Explicit USB beta profiles, mirrored by HamlibCatalog.supportsPtt. */
+static int usb_tx_model(int model) {
+    return model == 1035 || model == 1049 || model == 1051 ||
+           model == 3073 || model == 3078 || model == 3085 || model == 3087;
+}
+static int icom_data_model(int model) {
+    return model == 3073 || model == 3078 || model == 3085 || model == 3087;
+}
 /* Explicit RX tuning; PTT commands use the same session below. */
 static void tune_thd74(RIG *rig, jlong target, char *out, size_t size) {
     if (strcmp(rig->caps->model_name, "TH-D74") != 0 || target < 100000 || target > 54000000) {
@@ -111,12 +119,21 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                 if (target == -100001 || target == -100002 || target == -100003) {
                     int rc = -RIG_EINVAL;
                     ptt_t actual = RIG_PTT_OFF;
-                    if (model == 1051 && observer) {
+                    if (usb_tx_model(model) && observer && rig->caps->set_ptt && rig->caps->get_ptt &&
+                        (rig->caps->ptt_type == RIG_PTT_RIG || rig->caps->ptt_type == RIG_PTT_RIG_MICDATA)) {
                         rc = RIG_OK;
                         if (target != -100003) {
-                            ptt_t wanted = target == -100001 ? RIG_PTT_ON : RIG_PTT_OFF;
-                            if (wanted != RIG_PTT_OFF) ptt_requested = 1;
-                            rc = rig_set_ptt(rig, RIG_VFO_CURR, wanted);
+                            ptt_t wanted = target == -100001 ?
+                                (icom_data_model(model) && rig->caps->ptt_type == RIG_PTT_RIG_MICDATA ? RIG_PTT_ON_DATA : RIG_PTT_ON)
+                                : RIG_PTT_OFF;
+                            if (wanted != RIG_PTT_OFF && model != 1051) {
+                                rc = rig_get_ptt(rig, RIG_VFO_CURR, &actual);
+                                if (rc == RIG_OK && actual != RIG_PTT_OFF) rc = -RIG_EIO;
+                            }
+                            if (rc == RIG_OK) {
+                                if (wanted != RIG_PTT_OFF) ptt_requested = 1;
+                                rc = rig_set_ptt(rig, RIG_VFO_CURR, wanted);
+                            }
                         }
                         if (rc == RIG_OK) rc = rig_get_ptt(rig, RIG_VFO_CURR, &actual);
                         if (rc == RIG_OK && target != -100003 &&
@@ -135,7 +152,7 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                     pbwidth_t width = 0;
                     value_t level = {0};
                     float normalized = 0;
-                    int rc = rig->caps->rig_model == 1051 && requested <= 100000 ? rig_get_freq(rig, RIG_VFO_CURR, &hz) : -RIG_EINVAL;
+                    int rc = usb_tx_model(model) && requested <= 100000 ? rig_get_freq(rig, RIG_VFO_CURR, &hz) : -RIG_EINVAL;
                     if (rc == RIG_OK) rc = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
                     if (rc == RIG_OK) rc = rig_mW2power(rig, &normalized, requested, hz, mode);
                     if (rc == RIG_OK && normalized >= 0 && normalized <= 1) {
@@ -149,16 +166,17 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                     else snprintf(status, sizeof(status), "RF power setting failed (%d): %s", rc, rigerror(rc));
                 } else if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
                     tune_thd74(rig, target, status, sizeof(status));
-                } else if (strcmp(rig->caps->mfg_name, "Yaesu") == 0 && target >= 100000 && target <= 54000000) {
+                } else if (usb_tx_model(model) && target >= 100000 && target <= (model == 3087 ? 30000000 : 54000000)) {
                     int f = rig_set_freq(rig, RIG_VFO_CURR, (freq_t)target);
-                    int m = f == RIG_OK ? rig_set_mode(rig, RIG_VFO_CURR, RIG_MODE_USB, RIG_PASSBAND_NOCHANGE) : f;
+                    rmode_t wanted_mode = icom_data_model(model) ? RIG_MODE_PKTUSB : RIG_MODE_USB;
+                    int m = f == RIG_OK ? rig_set_mode(rig, RIG_VFO_CURR, wanted_mode, RIG_PASSBAND_NOCHANGE) : f;
                     freq_t actual = 0;
                     rmode_t mode = RIG_MODE_NONE;
                     pbwidth_t width = 0;
                     int rf = rig_get_freq(rig, RIG_VFO_CURR, &actual);
                     int rm = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
-                    if (f == RIG_OK && m == RIG_OK && rf == RIG_OK && rm == RIG_OK && actual == (freq_t)target && mode == RIG_MODE_USB)
-                        snprintf(status, sizeof(status), "Tuned and verified: %.0f Hz / USB", (double)actual);
+                    if (f == RIG_OK && m == RIG_OK && rf == RIG_OK && rm == RIG_OK && actual == (freq_t)target && mode == wanted_mode)
+                        snprintf(status, sizeof(status), "Tuned and verified: %.0f Hz / %s", (double)actual, rig_strrmode(mode));
                     else snprintf(status, sizeof(status), "Tune not verified: %.0f Hz (set=%d/%d read=%d/%d)", (double)actual, f, m, rf, rm);
                 } else snprintf(status, sizeof(status), "Tune failed: unsupported RX target");
                 jstring msg = (*env)->NewStringUTF(env, status);
@@ -190,7 +208,7 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
             snprintf(result, sizeof(result), "%.0f Hz / MODE ERROR %d: %s", (double)freq, m, rigerror(m));
         else snprintf(result, sizeof(result), "ERROR: frequency=%d (%s), mode=%d (%s)", f, rigerror(f), m, rigerror(m));
         /* Read configured RF power, not instantaneous forward power. */
-        if (f == RIG_OK && freq > 0 && m == RIG_OK && strcmp(rig->caps->mfg_name, "Yaesu") == 0) {
+        if (f == RIG_OK && freq > 0 && m == RIG_OK && usb_tx_model(model)) {
             value_t level = {0};
             unsigned int mw = 0;
             int lp = rig_get_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, &level);
