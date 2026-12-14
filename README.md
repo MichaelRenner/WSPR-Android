@@ -130,6 +130,40 @@ Start TX to arm a transmission for the next technically available UTC slot, rega
 
 WSPR transmissions start on even UTC minutes and last approximately 111 seconds. The TX and RX pages display the radio dial frequency when available. For example, a dial frequency of 144.489000 MHz and a lowest audio tone of 1500 Hz correspond to 144.490500 MHz RF in USB. Check local band plans and operating privileges before transmitting.
 
+## Wiring
+
+WSPR for Android can be connected to a transceiver in several ways. The following examples separate radio control (CAT/PTT) from the audio paths for transmission and reception.
+
+### Single-cable setup
+
+A single USB data cable carries TX/RX audio and CAT commands, including frequency control and PTT, provided the radio and the selected backend support these functions. RF power can also be synchronized where supported. Depending on the phone, radio and cable, an OTG adapter may be required at the phone end; this has been observed with the Xiegu X6100.
+
+In Settings, select USB CAT, the appropriate radio/backend and audio input/output. Allow USB access when prompted. This configuration is particularly convenient for portable operation without a computer.
+
+### Audio + network CAT setup
+
+A notebook or another computer runs Hamlib's `rigctld`. Configure the radio model, serial interface, baud rate and PTT method on that computer. For example, on Linux:
+
+```sh
+rigctl -l
+ls -l /dev/serial/by-id/
+rigctld -m 3087 -r /dev/ttyACM1 -s 19200 -P RIG -T 192.168.1.50 -t 4532
+```
+
+This is an illustrative X6100 configuration; replace the model ID, device path, speed, PTT method and local server address as appropriate. The default TCP port is 4532. In Settings, select **rigctld (TCP)** and enter the notebook's hostname or IP address and port. The phone communicates with the notebook over Wi-Fi; the notebook controls the radio via its CAT interface. Audio travels directly between the phone and the transceiver, not through rigctld. This requires separate usable audio and control interfaces on the radio.
+
+Use a trusted local network, do not expose unauthenticated rigctld to the Internet, and configure a radio TX timeout before enabling CAT PTT. See [Network CAT](NETWORK-CAT.md) for further details.
+
+### Audio / VOX setup
+
+For radios without a suitable CAT or USB audio interface, connect the phone via a suitable audio adapter/interface to the radio's microphone (MIC) input and, for reception, its speaker/headphone output or a suitable DATA/ACC audio connection. The adapter may provide USB audio conversion, level matching, impedance matching and galvanic isolation as needed. The microphone connection alone provides only the TX audio path.
+
+Select **None (Audio / VOX)** in Settings. Set frequency, mode and RF power manually on the radio. TX can be keyed by the radio's audio VOX (or an external interface with audio-triggered PTT), if supported. Adjust audio and VOX levels and verify reliable return to RX before unattended operation.
+
+### Other wiring options
+
+These examples are not exhaustive. Mixed configurations, external sound cards, isolated interfaces, USB hubs and separate PTT circuits are also possible. Each station can be very individual; the best arrangement depends on the radio, Android device, available interfaces and operating requirements. Not every combination has been tested.
+
 ## Radio control
 
 ### Native Hamlib integration (experimental)

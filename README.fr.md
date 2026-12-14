@@ -130,6 +130,40 @@ Start TX arme une émission pour le prochain créneau UTC techniquement disponib
 
 Les émissions WSPR commencent aux minutes UTC paires et durent environ 111 secondes. Les pages TX et RX affichent la fréquence de référence du poste lorsqu'elle est disponible. Par exemple, une fréquence de référence de 144,489000 MHz et une tonalité audio minimale de 1500 Hz correspondent à une fréquence RF de 144,490500 MHz en USB. Vérifier les plans de bandes locaux et les droits d'émission avant toute transmission.
 
+## Câblage (Wiring)
+
+WSPR for Android offre plusieurs possibilités de connexion entre un appareil Android et un émetteur-récepteur. Les exemples suivants distinguent la commande du poste (CAT/PTT) des liaisons audio en réception et en émission.
+
+### Single-cable setup – commande complète par USB
+
+Un seul câble USB de données transporte l'audio RX/TX et les commandes CAT, notamment la fréquence et le PTT, si le poste et le backend sélectionné prennent en charge ces fonctions. La puissance RF peut également être synchronisée si elle est prise en charge. Selon le téléphone, le poste et le câble, un adaptateur OTG peut être nécessaire côté téléphone ; ce cas a notamment été observé avec le Xiegu X6100.
+
+Dans Settings, sélectionner USB CAT, le modèle/backend approprié ainsi que l'entrée et la sortie audio. Autoriser l'accès USB. Cette configuration est particulièrement pratique en portable, sans ordinateur.
+
+### Audio + network CAT setup – commande via le réseau
+
+Un ordinateur portable ou un autre ordinateur exécute le service Hamlib `rigctld`. Configurer le modèle du poste, l'interface série, le débit et la méthode PTT sur cet ordinateur. Exemple sous Linux :
+
+```sh
+rigctl -l
+ls -l /dev/serial/by-id/
+rigctld -m 3087 -r /dev/ttyACM1 -s 19200 -P RIG -T 192.168.1.50 -t 4532
+```
+
+Cette configuration du X6100 est donnée à titre d'exemple ; adapter le numéro de modèle, le chemin du périphérique, le débit, la méthode PTT et l'adresse locale du serveur. Le port TCP par défaut est 4532. Dans Settings, choisir **rigctld (TCP)**, puis saisir le nom d'hôte ou l'adresse IP de l'ordinateur et le port. Le téléphone communique avec l'ordinateur par Wi-Fi, et l'ordinateur commande le poste via CAT. L'audio circule directement entre le téléphone et le poste, et non via rigctld. Le poste doit disposer d'interfaces audio et de commande utilisables séparément.
+
+Utiliser un réseau local de confiance et ne pas exposer de ports rigctld non authentifiés à Internet. Configurer une temporisation maximale d'émission sur le poste avant d'activer le PTT par CAT. Voir [Network CAT](NETWORK-CAT.md).
+
+### Audio / VOX setup – fonctionnement sans CAT
+
+Les postes sans interface CAT ou audio USB appropriée peuvent également être utilisés. Un adaptateur audio adapté relie le téléphone à l'entrée microphone (MIC) du poste et, pour la réception, à la sortie haut-parleur/casque ou à une connexion audio DATA/ACC appropriée. Selon le matériel, l'adaptateur peut assurer la conversion audio USB, l'adaptation des niveaux et des impédances ainsi que l'isolation galvanique. La prise microphone seule ne fournit que le trajet audio d'émission.
+
+Dans Settings, sélectionner **None (Audio / VOX)**. Régler manuellement la fréquence, le mode et la puissance RF sur le poste. Le passage en émission peut être commandé par le VOX audio du poste ou par une interface externe avec PTT déclenché par l'audio, si disponible. Régler les niveaux audio et le VOX, puis vérifier le retour fiable en réception avant tout fonctionnement sans surveillance.
+
+### Autres possibilités de câblage
+
+Ces exemples ne sont pas exhaustifs. Des configurations mixtes, des cartes son externes, des interfaces à isolation galvanique, des hubs USB et des circuits PTT séparés sont également envisageables. Chaque station radioamateur peut être très particulière ; la meilleure configuration dépend du poste, de l'appareil Android, des interfaces disponibles et des besoins de l'opérateur. Toutes les combinaisons n'ont pas été testées.
+
 ## Commande du poste
 
 ### CAT direct par USB

@@ -130,6 +130,40 @@ Mit Start TX wird die Aussendung für das nächste technisch verfügbare UTC-Zei
 
 WSPR-Aussendungen beginnen zu geraden UTC-Minuten und dauern etwa 111 Sekunden. Die TX- und RX-Seiten zeigen die Dial-Frequenz des Funkgeräts, sofern verfügbar. Beispielsweise entsprechen 144,489000 MHz Dial-Frequenz und ein tiefster Audioton von 1500 Hz in USB einer HF-Frequenz von 144,490500 MHz. Vor dem Senden lokale Bandpläne und Sendeberechtigungen prüfen.
 
+## Verkabelung (Wiring)
+
+WSPR for Android bietet verschiedene Möglichkeiten, ein Android-Gerät mit einem Transceiver zu verbinden. Die folgenden Beispiele unterscheiden die Steuerung (CAT/PTT) von der Audioübertragung für Empfang und Sendung.
+
+### Single-cable setup – vollständige Steuerung über USB
+
+Ein einziges USB-Datenkabel überträgt die Audiosignale für RX/TX und die CAT-Befehle einschliesslich Frequenzsteuerung und PTT, sofern das Funkgerät und das gewählte Backend diese Funktionen unterstützen. Auch die Sendeleistung kann bei entsprechender Unterstützung synchronisiert werden. Abhängig vom Smartphone, Transceiver und Kabel kann am Telefon ein OTG-Adapter notwendig sein. Dies hat sich beispielsweise beim Xiegu X6100 gezeigt.
+
+In Settings USB CAT, das passende Funkgerätemodell bzw. Backend sowie Audioeingang und -ausgang auswählen. Den USB-Zugriff erlauben. Besonders für den Portabelbetrieb ohne Computer ist diese Variante praktisch.
+
+### Audio + network CAT setup – Steuerung über das Netzwerk
+
+Auf einem Notebook oder einem anderen Computer läuft der zu Hamlib gehörende Dienst `rigctld`. Dort werden Funkgerätemodell, serielle Schnittstelle, Übertragungsgeschwindigkeit und PTT-Methode konfiguriert. Beispiel unter Linux:
+
+```sh
+rigctl -l
+ls -l /dev/serial/by-id/
+rigctld -m 3087 -r /dev/ttyACM1 -s 19200 -P RIG -T 192.168.1.50 -t 4532
+```
+
+Dies ist eine beispielhafte Konfiguration für das X6100; Modellnummer, Gerätepfad, Geschwindigkeit, PTT-Methode und lokale Serveradresse sind entsprechend anzupassen. Der Standard-TCP-Port ist 4532. In Settings **rigctld (TCP)** auswählen und den Hostnamen oder die IP-Adresse des Computers sowie den Port eintragen. Das Telefon kommuniziert über WLAN mit dem Computer, der den Transceiver über seine CAT-Schnittstelle steuert. Die Audioübertragung erfolgt direkt zwischen Telefon und Funkgerät, nicht über rigctld. Dazu sind getrennt nutzbare Audio- und Steuerschnittstellen am Funkgerät erforderlich.
+
+Nur in einem vertrauenswürdigen lokalen Netzwerk betreiben; keine ungeschützten rigctld-Ports im Internet freigeben. Vor dem Aktivieren von CAT-PTT einen TX-Timeout am Funkgerät konfigurieren. Weitere Informationen: [Network CAT](NETWORK-CAT.md).
+
+### Audio / VOX setup – Betrieb ohne CAT-Steuerung
+
+Auch Funkgeräte ohne geeignete CAT- oder USB-Audio-Schnittstelle lassen sich grundsätzlich verwenden. Die Audiosignale werden über einen passenden Adapter zur Mikrofonbuchse (MIC) und für den Empfang gegebenenfalls von der Lautsprecher-/Kopfhörerbuchse oder einem geeigneten DATA-/ACC-Audioanschluss geführt. Je nach Ausführung übernimmt der Adapter USB-Audiowandlung, NF-Pegel- und Impedanzanpassung sowie galvanische Trennung. Die Mikrofonbuchse allein stellt nur den Sendeweg bereit.
+
+In Settings **None (Audio / VOX)** auswählen. Frequenz, Betriebsart und Sendeleistung werden manuell am Funkgerät eingestellt. Die Sendersteuerung kann über NF-VOX des Transceivers oder eines externen Interfaces mit audiogesteuerter PTT erfolgen, sofern unterstützt. Audio- und VOX-Pegel einstellen und vor unbeaufsichtigtem Betrieb die zuverlässige Rückkehr auf RX prüfen.
+
+### Weitere Anschlussmöglichkeiten
+
+Die dargestellten Szenarien sind Beispiele und nicht abschliessend. Auch Mischformen, externe Soundkarten, galvanisch getrennte Interfaces, USB-Hubs und separate PTT-Schaltungen sind denkbar. Jede Amateurfunkstation kann sehr individuell aufgebaut sein. Die optimale Anschlussvariante hängt von Funkgerät, Android-Gerät, Schnittstellen und den Anforderungen des Anwenders ab. Nicht alle Kombinationen wurden getestet.
+
 ## Funkgerätesteuerung
 
 ### Direktes USB CAT
