@@ -22,6 +22,11 @@ internal object HamlibCatalog {
         check(models.isNotEmpty())
         return nativeRead(model.id, endpoint, observer, tune, tuneResult)
     }
+    // Reserved commands on the existing live-session LongSupplier.
+    const val PTT_ON = -100001L
+    const val PTT_OFF = -100002L
+    const val PTT_READ = -100003L
+    fun supportsPtt(model: Model): Boolean = model.id == 1051
     private external fun nativeModels(): ArrayList<String>
     var loadError: String? = null; private set
     val models: List<Model> by lazy {

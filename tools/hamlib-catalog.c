@@ -40,7 +40,7 @@ JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *
     return list;
 }
 
-/* Explicit RX-only tuning; no PTT or transmit/tuner calls are exposed. */
+/* Explicit RX tuning; PTT commands use the same session below. */
 static void tune_thd74(RIG *rig, jlong target, char *out, size_t size) {
     if (strcmp(rig->caps->model_name, "TH-D74") != 0 || target < 100000 || target > 54000000) {
         snprintf(out, size, "Tune failed: unsupported RX target"); return;
@@ -101,13 +101,34 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         jmethodID next = tune ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, tune), "getAsLong", "()J") : NULL;
         jmethodID report = tuneResult ? (*env)->GetMethodID(env, (*env)->GetObjectClass(env, tuneResult), "accept", "(Ljava/lang/Object;)V") : NULL;
         if (next && report) rig_set_cache_timeout_ms(rig, HAMLIB_CACHE_ALL, 0);
+        int ptt_requested = 0;
         do {
         if (next && report && !(*env)->ExceptionCheck(env)) {
             jlong target = (*env)->CallLongMethod(env, tune, next);
             if ((*env)->ExceptionCheck(env)) break;
             if (target != 0) {
                 char status[256];
-                if (target < 0) {
+                if (target == -100001 || target == -100002 || target == -100003) {
+                    int rc = -RIG_EINVAL;
+                    ptt_t actual = RIG_PTT_OFF;
+                    if (model == 1051 && observer) {
+                        rc = RIG_OK;
+                        if (target != -100003) {
+                            ptt_t wanted = target == -100001 ? RIG_PTT_ON : RIG_PTT_OFF;
+                            if (wanted != RIG_PTT_OFF) ptt_requested = 1;
+                            rc = rig_set_ptt(rig, RIG_VFO_CURR, wanted);
+                        }
+                        if (rc == RIG_OK) rc = rig_get_ptt(rig, RIG_VFO_CURR, &actual);
+                        if (rc == RIG_OK && target != -100003 &&
+                            ((actual != RIG_PTT_OFF) != (target == -100001))) rc = -RIG_EIO;
+                        if (rc != RIG_OK && ptt_requested) {
+                            rig_set_ptt(rig, RIG_VFO_CURR, RIG_PTT_OFF);
+                        }
+                        if (rc == RIG_OK && actual == RIG_PTT_OFF) ptt_requested = 0;
+                    }
+                    if (rc == RIG_OK) snprintf(status, sizeof(status), "PTT: %s", actual == RIG_PTT_OFF ? "OFF" : "ON");
+                    else snprintf(status, sizeof(status), "PTT failed (%d): %s", rc, rigerror(rc));
+                } else if (target < 0) {
                     unsigned int requested = (unsigned int)(-target), actual = 0;
                     freq_t hz = 0;
                     rmode_t mode = RIG_MODE_NONE;
@@ -178,6 +199,16 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         (*env)->DeleteLocalRef(env, sample);
         if ((*env)->ExceptionCheck(env) || !keep) break;
         } while (1);
+        if (ptt_requested) {
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                ptt_t actual = RIG_PTT_ON;
+                if (rig_set_ptt(rig, RIG_VFO_CURR, RIG_PTT_OFF) == RIG_OK &&
+                    rig_get_ptt(rig, RIG_VFO_CURR, &actual) == RIG_OK && actual == RIG_PTT_OFF) {
+                    ptt_requested = 0; break;
+                }
+            }
+            if (ptt_requested) snprintf(result, sizeof(result), "ERROR: PTT OFF not confirmed before disconnect");
+        }
         rig_close(rig);
     } else snprintf(result, sizeof(result), "ERROR: open/config=%d (%s)", rc, rigerror(rc));
     rig_cleanup(rig);
