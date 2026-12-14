@@ -264,10 +264,15 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
     val scheduledTx = audio.nextTxSlot?.let(Instant::ofEpochMilli)
-    val nextPossibleTx = Instant.ofEpochMilli(WsprAudio.nextSlot(now.toEpochMilli() + 1500))
+    val nextPossibleTx = Instant.ofEpochMilli(WsprAudio.nextSlot(now.toEpochMilli() + audio.txLeadMs + 500L))
     val txCountdown = scheduledTx ?: nextPossibleTx
     val txSeconds = ((txCountdown.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(0L) + 999L) / 1000L
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
+    val waitingForFirstTx = audio.active && !audio.playing && audio.completed == 0
+    var txWaitStart by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(waitingForFirstTx) {
+        txWaitStart = if (waitingForFirstTx) System.currentTimeMillis() else null
+    }
     var rxWaitStart by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(rx.active) {
         rxWaitStart = if (rx.active) System.currentTimeMillis() else null
@@ -278,7 +283,18 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                 if (audio.playing) {
                     LinearProgressIndicator(progress = { (Math.floorMod(now.toEpochMilli(), 120000L) / 120000f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE53935))
                 }
-                if (rx.active && !audio.playing) {
+                if (tab == 0 && waitingForFirstTx) {
+                    // Show the wait for the actual scheduled TX slot, not the RX capture slot.
+                    val end = txCountdown.toEpochMilli()
+                    val start = (txWaitStart ?: now.toEpochMilli()).coerceIn(end - 120000L, end)
+                    val left = ((start - (end - 120000L)) / 120000f).coerceIn(0f, 1f)
+                    val right = ((now.toEpochMilli() - (end - 120000L)) / 120000f).coerceIn(left, 1f)
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                        drawRect(Color(0xFFE53935).copy(alpha = 0.18f))
+                        drawRect(Color(0xFFE53935), topLeft = androidx.compose.ui.geometry.Offset(size.width * left, 0f),
+                            size = androidx.compose.ui.geometry.Size(size.width * (right - left), size.height))
+                    }
+                } else if (rx.active && !audio.playing) {
                     val firstSlot = rx.firstEligibleSlotMillis
                     if (firstSlot != null) {
                         val timing = RxTiming.progress(now.toEpochMilli(), firstSlot)
