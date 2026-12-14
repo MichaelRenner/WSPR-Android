@@ -84,7 +84,7 @@ static void tune_thd74(RIG *rig, jlong target, char *out, size_t size) {
 
 JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *env, jobject self, jint model, jstring endpoint, jobject observer, jobject tune, jobject tuneResult) {
     (void)self;
-    char result[256];
+    char result[256] = "";
     RIG *rig = rig_init(model);
     if (!rig) return (*env)->NewStringUTF(env, "ERROR: rig_init");
     const char *path = (*env)->GetStringUTFChars(env, endpoint, NULL);
@@ -168,6 +168,17 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                 if ((*env)->ExceptionCheck(env)) break;
             }
         }
+        /* While we own PTT, avoid frequency/mode/power polling on the keyed rig.
+         * The observer receives the last RX sample; the next command verifies PTT
+         * or releases it, on the same live Hamlib/USB session. */
+        if (ptt_requested && test && !(*env)->ExceptionCheck(env)) {
+            jstring sample = (*env)->NewStringUTF(env, result);
+            if (!sample) break;
+            jboolean keep = (*env)->CallBooleanMethod(env, observer, test, sample);
+            (*env)->DeleteLocalRef(env, sample);
+            if ((*env)->ExceptionCheck(env) || !keep) break;
+            continue;
+        }
         freq_t freq = 0;
         rmode_t mode = RIG_MODE_NONE;
         pbwidth_t width = 0;
@@ -208,6 +219,13 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                 }
             }
             if (ptt_requested) snprintf(result, sizeof(result), "ERROR: PTT OFF not confirmed before disconnect");
+            if (report && !(*env)->ExceptionCheck(env)) {
+                jstring msg = (*env)->NewStringUTF(env, ptt_requested ? "PTT cleanup: failed" : "PTT cleanup: OFF");
+                if (msg) {
+                    (*env)->CallVoidMethod(env, tuneResult, report, msg);
+                    (*env)->DeleteLocalRef(env, msg);
+                }
+            }
         }
         rig_close(rig);
     } else snprintf(result, sizeof(result), "ERROR: open/config=%d (%s)", rc, rigerror(rc));

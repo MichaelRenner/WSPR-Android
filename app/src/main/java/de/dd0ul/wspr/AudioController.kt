@@ -48,6 +48,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         stop()
         completed = 0; skipped = 0
         usePtt = cat.pttEnabled
+        if (cat.hamlibTx && !cat.hamlibTxReady) { stop("Hamlib PTT not ready"); return }
         if (!cat.none && !cat.network && cat.radio == CatRadio.X6100 && !usePtt) { stop("Enable CAT PTT for X6100"); return }
         if (cat.releaseWarning || !cat.powerReady(station.power)) { stop("RF power or CAT release unconfirmed"); return }
         if (usePtt && (!cat.active || cat.frequency == null)) { stop("CAT unavailable"); return }
@@ -77,7 +78,9 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             check(station.output.isEmpty() || device != null) { "Selected output unavailable / ambiguous" }
             if (!cat.none && !cat.network && cat.radio == CatRadio.X6100)
                 check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select X6100 USB audio output in Settings" }
-            preRollMs = if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 4000L else 1000L
+            if (cat.hamlibTx)
+                check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select FTX-1 USB audio output in Settings" }
+            preRollMs = if (cat.hamlibTx) 6000L else if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 4000L else 1000L
             val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(WsprAudio.RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes((samples.size + preRollFrames) * 2).build()
@@ -104,7 +107,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
                     val remaining = target - preRollMs - now
                     if (remaining > 0) { handler.postDelayed(this, minOf(remaining, 100)); return }
                     if (remaining < -250) { stop("Missed UTC slot; arm again"); return }
-                    if (!cat.powerReady(station.power) || cat.releaseWarning) { stop("RF power or CAT release unconfirmed"); return }
+                    if ((cat.hamlibTx && !cat.hamlibTxReady) || !cat.powerReady(station.power) || cat.releaseWarning) { stop("RF power or CAT release unconfirmed"); return }
                     try { txBand = ReportBand.at(cat.frequency); beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }
                 }
@@ -225,7 +228,10 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         if (audible) runCatching { track?.setVolume(level) }
     }
     private fun releaseTrack() {
-        if (pttToken != null) cat.releasePtt()
+        if (pttToken != null) {
+            if (cat.hamlibTx) runCatching { track?.setVolume(0f) }
+            cat.releasePtt()
+        }
         playing = false
         pttToken = null
         audible = false

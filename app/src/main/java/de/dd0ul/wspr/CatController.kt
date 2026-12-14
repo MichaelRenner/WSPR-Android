@@ -11,18 +11,30 @@ internal class CatController(context: Context) {
     // Hamlib uses the existing live USB session, never a second serial connection.
     internal interface HamlibSession {
         val active: Boolean
+        val ready: Boolean
+        val releaseWarning: Boolean
+        val offConfirmed: Boolean
         val frequency: Long?
         fun powerReady(dbm: Int): Boolean
         fun requestPtt(): Any
         fun isKeyed(token: Any): Boolean
         fun releasePtt()
     }
-    private var hamlibSession: HamlibSession? = null
+    private var hamlibSession by mutableStateOf<HamlibSession?>(null)
+    private var hamlibReleaseUnconfirmed by mutableStateOf(false)
+    val hamlibTx get() = hamlibSession != null
+    val hamlibTxReady get() = hamlibSession?.ready == true && !releaseWarning
     internal fun attachHamlib(session: HamlibSession?) {
-        if (hamlibSession !== session) {
-            hamlibSession?.releasePtt()
-            hamlibSession = session
+        if (hamlibSession === session) return
+        hamlibSession?.let {
+            it.releasePtt()
+            hamlibReleaseUnconfirmed = it.releaseWarning ||
+                (hamlibReleaseUnconfirmed && !it.offConfirmed)
         }
+        hamlibSession = session
+    }
+    internal fun detachHamlib(session: HamlibSession) {
+        if (hamlibSession === session) attachHamlib(null)
     }
 
     var network by mutableStateOf(prefs.getBoolean("network", false)); private set
@@ -43,25 +55,27 @@ internal class CatController(context: Context) {
         if (powerSync && powerSupported && active && !tuning && !releaseWarning && power.reading?.dial == frequency)
             frequency?.let { power.request(it, dbm) }
     }
-    fun powerReady(dbm: Int): Boolean = !powerSync || (powerSupported && active && !tuning &&
+    fun powerReady(dbm: Int): Boolean = hamlibSession?.powerReady(dbm) ?: (!powerSync || (powerSupported && active && !tuning &&
         !power.busy && !power.failed && frequency != null &&
-        power.reading?.let { it.dial == frequency && RfPower.bestMatch(it.milliwatts) == dbm } == true)
+        power.reading?.let { it.dial == frequency && RfPower.bestMatch(it.milliwatts) == dbm } == true))
     var host by mutableStateOf(prefs.getString("host", "solaris") ?: "solaris"); private set
     var port by mutableStateOf(prefs.getString("port", "4532") ?: "4532"); private set
     val radio get() = usb.radio
-    val rxOnly get() = !none && radio.rxOnly
+    val rxOnly get() = if (hamlibTx) false else !none && radio.rxOnly
     val rxDialFrequency get() = frequency?.takeIf { network || !radio.handheld || usb.handheldUsb }
     val handheldUsb get() = !none && !network && radio.handheld
     val baud get() = usb.baud
-    val active get() = !none && (if (network) net.active else usb.active)
-    val frequency get() = if (none) null else if (network) net.frequency else usb.frequency
+    val active get() = hamlibSession?.active ?: (!none && (if (network) net.active else usb.active))
+    val frequency get() = if (hamlibTx) hamlibSession?.frequency else if (none) null else if (network) net.frequency else usb.frequency
     val status get() = if (none) R.string.cat_none else if (network) net.status else usb.status
     val detail get() = if (network) net.detail else usb.detail
     val tuning get() = !none && (if (network) net.tuning else usb.tuning)
     val tuneFailed get() = !none && (if (network) net.tuneFailed else usb.tuneFailed)
-    val releaseWarning get() = net.releaseWarning || usb.releaseWarning
+    val releaseWarning get() = net.releaseWarning || usb.releaseWarning ||
+        (hamlibSession?.releaseWarning == true) ||
+        (hamlibReleaseUnconfirmed && hamlibSession?.offConfirmed != true)
     var pttEnabled: Boolean
-        get() = !none && !rxOnly && (if (network) net.pttEnabled else usb.pttEnabled)
+        get() = hamlibTx || (!none && !rxOnly && (if (network) net.pttEnabled else usb.pttEnabled))
         set(value) { if (!none) { if (network) net.pttEnabled = value && !rxOnly else usb.pttEnabled = value && !rxOnly } }
     fun transport(mode: String) {
         require(mode in listOf("none", "usb", "network"))
@@ -84,9 +98,15 @@ internal class CatController(context: Context) {
         } else usb.connect()
     }
     fun tune(dial: Dial) { if (!none) { power.reset(); if (network) net.tune(dial) else usb.tune(dial) } }
-    fun requestPtt(): Any { check(!none && !rxOnly); return if (network) net.requestPtt() else usb.requestPtt() }
-    fun releasePtt() { usb.releasePtt(); net.releasePtt() }
-    fun isKeyed(token: Any) = if (network) net.isKeyed(token) else usb.isKeyed(token)
-    fun stop() { usb.stop(); net.stop() }
-    fun close() { usb.close(); net.close() }
+    fun requestPtt(): Any {
+        hamlibSession?.let { return it.requestPtt() }
+        check(!none && !rxOnly); return if (network) net.requestPtt() else usb.requestPtt()
+    }
+    fun releasePtt() {
+        hamlibSession?.let { it.releasePtt(); return }
+        usb.releasePtt(); net.releasePtt()
+    }
+    fun isKeyed(token: Any) = hamlibSession?.isKeyed(token) ?: (if (network) net.isKeyed(token) else usb.isKeyed(token))
+    fun stop() { hamlibSession?.releasePtt(); usb.stop(); net.stop() }
+    fun close() { hamlibSession?.releasePtt(); usb.close(); net.close() }
 }
