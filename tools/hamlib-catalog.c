@@ -105,9 +105,28 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         if (next && report && !(*env)->ExceptionCheck(env)) {
             jlong target = (*env)->CallLongMethod(env, tune, next);
             if ((*env)->ExceptionCheck(env)) break;
-            if (target > 0) {
+            if (target != 0) {
                 char status[256];
-                if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
+                if (target < 0) {
+                    unsigned int requested = (unsigned int)(-target), actual = 0;
+                    freq_t hz = 0;
+                    rmode_t mode = RIG_MODE_NONE;
+                    pbwidth_t width = 0;
+                    value_t level = {0};
+                    float normalized = 0;
+                    int rc = rig->caps->rig_model == 1051 && requested <= 100000 ? rig_get_freq(rig, RIG_VFO_CURR, &hz) : -RIG_EINVAL;
+                    if (rc == RIG_OK) rc = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
+                    if (rc == RIG_OK) rc = rig_mW2power(rig, &normalized, requested, hz, mode);
+                    if (rc == RIG_OK && normalized >= 0 && normalized <= 1) {
+                        level.f = normalized;
+                        rc = rig_set_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, level);
+                        if (rc == RIG_OK) rc = rig_get_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, &level);
+                        if (rc == RIG_OK) rc = rig_power2mW(rig, &actual, level.f, hz, mode);
+                    } else if (rc == RIG_OK) rc = -RIG_EINVAL;
+                    if (rc == RIG_OK)
+                        snprintf(status, sizeof(status), "RF power requested %.3g W / readback %.3g W", requested / 1000.0, actual / 1000.0);
+                    else snprintf(status, sizeof(status), "RF power setting failed (%d): %s", rc, rigerror(rc));
+                } else if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
                     tune_thd74(rig, target, status, sizeof(status));
                 } else if (strcmp(rig->caps->mfg_name, "Yaesu") == 0 && target >= 100000 && target <= 54000000) {
                     int f = rig_set_freq(rig, RIG_VFO_CURR, (freq_t)target);

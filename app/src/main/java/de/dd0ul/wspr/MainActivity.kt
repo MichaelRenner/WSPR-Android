@@ -446,9 +446,12 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         Text(ui(R.string.wspr_power))
                         val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
                         Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels,
-                            enabled = !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
+                            enabled = if (hamlibMode) hamlibLive?.model?.id == 1051 && hamlibHz != null && !hamlibTuning else !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
                             val dbm = Station.powers[powerLabels.indexOf(it)]
-                            if (cat.powerSync) cat.setPower(dbm) else update(s.copy(power = dbm))
+                            if (hamlibMode) {
+                                hamlibTuneStatus.value = "Tuning…"
+                                hamlibTuneTarget.set(-RfPower.milliwatts(dbm).toLong())
+                            } else if (cat.powerSync) cat.setPower(dbm) else update(s.copy(power = dbm))
                         }
                         if (cat.powerSync) {
                             val reading = cat.power.reading
