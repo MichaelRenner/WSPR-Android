@@ -254,6 +254,10 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val txCountdown = scheduledTx ?: nextPossibleTx
     val txSeconds = ((txCountdown.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(0L) + 999L) / 1000L
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
+    var rxWaitStart by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(rx.active) {
+        rxWaitStart = if (rx.active) System.currentTimeMillis() else null
+    }
     Scaffold(topBar = {
         Surface(tonalElevation = 3.dp) {
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -264,7 +268,16 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                     val firstSlot = rx.firstEligibleSlotMillis
                     if (firstSlot != null) {
                         val timing = RxTiming.progress(now.toEpochMilli(), firstSlot)
-                        if (!timing.waiting) LinearProgressIndicator(progress = { timing.fraction }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF32B65C))
+                        if (timing.waiting) {
+                            val start = (rxWaitStart ?: now.toEpochMilli()).coerceIn(firstSlot - 120000L, firstSlot)
+                            val left = ((start - (firstSlot - 120000L)) / 120000f).coerceIn(0f, 1f)
+                            val right = ((now.toEpochMilli() - (firstSlot - 120000L)) / 120000f).coerceIn(left, 1f)
+                            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                                drawRect(Color(0xFF32B65C).copy(alpha = 0.18f))
+                                drawRect(Color(0xFF32B65C), topLeft = androidx.compose.ui.geometry.Offset(size.width * left, 0f),
+                                    size = androidx.compose.ui.geometry.Size(size.width * (right - left), size.height))
+                            }
+                        } else LinearProgressIndicator(progress = { timing.fraction }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF32B65C))
                     }
                 }
             }
