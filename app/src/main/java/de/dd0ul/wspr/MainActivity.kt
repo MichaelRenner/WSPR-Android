@@ -109,7 +109,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val hamlibTuneMessage by hamlibTuneStatus.collectAsState()
     val hamlibTuning = hamlibTuneMessage == "Tuning…"
     fun requestHamlibTune(dial: Dial) {
-        if (hamlibLive?.model?.let(HamlibCatalog::isThd74) != true || hamlibTuning || !foreground) return
+        if (hamlibLive?.model?.let(HamlibCatalog::supportsTune) != true || hamlibTuning || !foreground) return
         rx.stop()
         hamlibTuneStatus.value = "Tuning…"
         hamlibTuneTarget.set(dial.hz)
@@ -138,7 +138,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         job.isActive
                     }
                 }
-                val tune = if (HamlibCatalog.isThd74(request.model)) java.util.function.LongSupplier {
+                val tune = if (HamlibCatalog.supportsTune(request.model)) java.util.function.LongSupplier {
                     if (job?.isActive == true) hamlibTuneTarget.getAndSet(0) else 0L
                 } else null
                 var pendingTuneResult: String? = null
@@ -321,7 +321,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                     }
                     if (hamlibTuneMessage.isNotBlank()) Text(hamlibTuneMessage,
                         color = if (hamlibTuneMessage.startsWith("Tune failed") || hamlibTuneMessage.startsWith("Tune not")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                    if (page == 1 && hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) {
+                    if (page == 1 && hamlibLive?.model?.let(HamlibCatalog::supportsTune) == true) {
                         val bands = Dial.all.filter { it.hz <= 54000000 }
                         Choice(bands.firstOrNull { it.hz == hamlibHz }?.label ?: ui(R.string.dial_choose),
                             bands.map { it.label }, enabled = hamlibHz != null && !hamlibTuning) { label ->
@@ -491,14 +491,14 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                                 hamlibReading || hamlibPolling || hamlibLive != null, verboseInfo, { hamlibReading = it },
                                 onConnect = { hamlibTuneStatus.value = ""; hamlibLive = it }, live = hamlibLive != null,
                                 onDisconnect = { hamlibTuneTarget.set(0); hamlibLive = null; hamlibResult.value = "" }, liveReadback = hamlibReadback)
-                            if (hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) {
+                            if (hamlibLive?.model?.let(HamlibCatalog::supportsTune) == true) {
                                 val bands = Dial.all.filter { it.hz <= 54000000 }
                                 Text(ui(R.string.dial_choose))
                                 Choice(bands.firstOrNull { it.hz == hamlibHz }?.label ?: ui(R.string.dial_choose),
                                     bands.map { it.label }, enabled = hamlibHz != null && !hamlibTuning) { label ->
                                     requestHamlibTune(bands.first { it.label == label })
                                 }
-                                Text("Band B / VFO; use a fine tuning step that matches the WSPR dial frequency.")
+                                if (hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) Text("Band B / VFO; use a fine tuning step that matches the WSPR dial frequency.")
                             }
                         } else if (cat.none) Text(ui(R.string.cat_none_hint))
                         else {

@@ -107,7 +107,20 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
             if ((*env)->ExceptionCheck(env)) break;
             if (target > 0) {
                 char status[256];
-                tune_thd74(rig, target, status, sizeof(status));
+                if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
+                    tune_thd74(rig, target, status, sizeof(status));
+                } else if (strcmp(rig->caps->mfg_name, "Yaesu") == 0 && target >= 100000 && target <= 54000000) {
+                    int f = rig_set_freq(rig, RIG_VFO_CURR, (freq_t)target);
+                    int m = f == RIG_OK ? rig_set_mode(rig, RIG_VFO_CURR, RIG_MODE_USB, RIG_PASSBAND_NOCHANGE) : f;
+                    freq_t actual = 0;
+                    rmode_t mode = RIG_MODE_NONE;
+                    pbwidth_t width = 0;
+                    int rf = rig_get_freq(rig, RIG_VFO_CURR, &actual);
+                    int rm = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
+                    if (f == RIG_OK && m == RIG_OK && rf == RIG_OK && rm == RIG_OK && actual == (freq_t)target && mode == RIG_MODE_USB)
+                        snprintf(status, sizeof(status), "Tuned and verified: %.0f Hz / USB", (double)actual);
+                    else snprintf(status, sizeof(status), "Tune not verified: %.0f Hz (set=%d/%d read=%d/%d)", (double)actual, f, m, rf, rm);
+                } else snprintf(status, sizeof(status), "Tune failed: unsupported RX target");
                 jstring msg = (*env)->NewStringUTF(env, status);
                 if (!msg) break;
                 (*env)->CallVoidMethod(env, tuneResult, report, msg);
