@@ -9,5 +9,10 @@ for pair in arm64-v8a:aarch64-linux-android armeabi-v7a:armv7a-linux-androideabi
   dest="app/src/main/jniLibs/$abi"
   mkdir -p "$dest"
   cp "$stage/lib/libhamlib.so" "$dest/"
+  case "$abi" in
+    armeabi-v7a) triple=arm-linux-androideabi ;;
+    *) triple="$compiler" ;;
+  esac
+  cp "$toolchain/../sysroot/usr/lib/$triple/libc++_shared.so" "$dest/"
   "$toolchain/${compiler}29-clang" -shared -fPIC -I"$stage/include" tools/hamlib-catalog.c -L"$dest" -lhamlib -Wl,--no-undefined -o "$dest/libhamlibcatalog.so"
 done

@@ -110,7 +110,7 @@ jobs:
       - name: Verify packaged native libraries
         run: |
           for abi in arm64-v8a armeabi-v7a x86_64 x86; do
-            for lib in libwsprd.so libhamlib.so libhamlibcatalog.so; do
+            for lib in libwsprd.so libhamlib.so libhamlibcatalog.so libc++_shared.so; do
               unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F "lib/$abi/$lib"
             done
           done
