@@ -17,6 +17,7 @@ internal class CatController(context: Context) {
         val offConfirmed: Boolean
         val frequency: Long?
         fun powerReady(dbm: Int): Boolean
+        fun bandAllowsTx(audioHz: Int): Boolean
         fun requestPtt(): Any
         fun isKeyed(token: Any): Boolean
         fun releasePtt()
@@ -26,6 +27,7 @@ internal class CatController(context: Context) {
     val hamlibTx get() = hamlibSession != null
     val hamlibLeadMs get() = hamlibSession?.leadMs ?: 3000L
     val hamlibTxReady get() = hamlibSession?.ready == true && !releaseWarning
+    fun hamlibBandAllowsTx(audioHz: Int): Boolean = hamlibSession?.bandAllowsTx(audioHz) == true
     internal fun attachHamlib(session: HamlibSession?) {
         if (hamlibSession === session) return
         hamlibSession?.let {

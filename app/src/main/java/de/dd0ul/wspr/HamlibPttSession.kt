@@ -5,8 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** One live USB session. Only its Hamlib worker consumes commands and reports results. */
-internal class HamlibPttSession(override val leadMs: Long = 3000L, private val now: () -> Long = { System.nanoTime() / 1_000_000L }) : CatController.HamlibSession {
-    private data class State(val hz: Long? = null, val power: Int? = null, val usbMode: Boolean = false,
+internal class HamlibPttSession(override val leadMs: Long = 3000L, private val now: () -> Long = { System.nanoTime() / 1_000_000L }, private val model: HamlibCatalog.Model? = null) : CatController.HamlibSession {
+    private data class State(val hz: Long? = null, val power: Int? = null, val mode: Int = 0,
         val off: Boolean = false, val owned: Boolean = false, val wanted: Boolean = false,
         val token: Any? = null, val confirmedAt: Long? = null, val closed: Boolean = false)
     private var state by mutableStateOf(State())
@@ -18,7 +18,11 @@ internal class HamlibPttSession(override val leadMs: Long = 3000L, private val n
     override val releaseWarning get() = synchronized(this) { state.owned && !state.wanted }
     val fastPolling get() = synchronized(this) { state.owned || state.wanted }
     override fun powerReady(dbm: Int): Boolean = synchronized(this) {
-        active && state.usbMode && state.power == dbm
+        active && state.mode != 0 && state.power == dbm
+    }
+
+    override fun bandAllowsTx(audioHz: Int): Boolean = synchronized(this) {
+        active && model?.let { HamlibCatalog.txAllowed(it, state.hz, state.mode, audioHz) } == true
     }
 
     @Synchronized fun onSample(sample: String) {
@@ -28,7 +32,11 @@ internal class HamlibPttSession(override val leadMs: Long = 3000L, private val n
         val mode = Regex(" Hz / ([A-Z]+) /").find(line)?.groupValues?.get(1)
         val power = Regex("RF power: ([0-9]+(?:[.][0-9]+)?) W").find(line)?.groupValues?.get(1)
             ?.toDoubleOrNull()?.let { (it * 1000).toInt() }?.takeIf { it > 0 }?.let(RfPower::bestMatch)
-        state = state.copy(hz = hz, usbMode = mode in setOf("USB", "PKTUSB"), power = power)
+        state = state.copy(hz = hz, mode = when (mode) {
+            "USB" -> HamlibCatalog.USB
+            "PKTUSB" -> HamlibCatalog.PKTUSB
+            else -> 0
+        }, power = power)
     }
 
     @Synchronized override fun requestPtt(): Any {

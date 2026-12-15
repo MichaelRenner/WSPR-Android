@@ -13,11 +13,47 @@ static int capture_trace(enum rig_debug_level_e level, rig_ptr_t arg, const char
     if (n > 0) t->used += (size_t)n < left ? (size_t)n : left - 1;
     return n;
 }
+/* Use one coherent regional profile, never merge TX permissions from regions.
+ * Like Hamlib, prefer the first RX list; use the corresponding TX list. */
+static void default_ranges(const struct rig_caps *caps, const freq_range_t **rx, const freq_range_t **tx) {
+    const freq_range_t *r[] = {caps->rx_range_list1, caps->rx_range_list2, caps->rx_range_list3,
+        caps->rx_range_list4, caps->rx_range_list5};
+    const freq_range_t *t[] = {caps->tx_range_list1, caps->tx_range_list2, caps->tx_range_list3,
+        caps->tx_range_list4, caps->tx_range_list5};
+    for (int i = 0; i < 5; ++i) {
+        if (!RIG_IS_FRNG_END(r[i][0])) { *rx = r[i]; *tx = t[i]; return; }
+    }
+    *rx = r[0]; *tx = t[0];
+}
+static int range_supports(const freq_range_t *ranges, freq_t start, freq_t end, rmode_t mode) {
+    for (int i = 0; i < HAMLIB_FRQRANGESIZ && !RIG_IS_FRNG_END(ranges[i]); ++i)
+        if ((ranges[i].modes & mode) && ranges[i].startf <= start && ranges[i].endf >= end)
+            return 1;
+    return 0;
+}
+/* Serialize only modes supported by the existing WSPR audio path. */
+static void append_ranges(char *row, size_t size, const freq_range_t *ranges) {
+    size_t used = strlen(row);
+    if (used + 1 >= size) return;
+    row[used++] = '\t'; row[used] = 0;
+    for (int i = 0; i < HAMLIB_FRQRANGESIZ && !RIG_IS_FRNG_END(ranges[i]); ++i) {
+        int mask = ((ranges[i].modes & RIG_MODE_USB) ? 1 : 0) |
+                   ((ranges[i].modes & RIG_MODE_PKTUSB) ? 2 : 0);
+        if (!mask) continue;
+        int n = snprintf(row + used, size - used, "%.0f,%.0f,%d;", (double)ranges[i].startf, (double)ranges[i].endf, mask);
+        if (n < 0 || (size_t)n >= size - used) break;
+        used += (size_t)n;
+    }
+}
 struct catalog { JNIEnv *env; jobject list; jmethodID add; };
 static int model(const struct rig_caps *caps, void *data) {
     struct catalog *c = data;
-    char row[1024];
+    char row[16384];
+    const freq_range_t *rx, *tx;
+    default_ranges(caps, &rx, &tx);
     snprintf(row, sizeof(row), "%d\t%s\t%s", (int)caps->rig_model, caps->mfg_name, caps->model_name);
+    append_ranges(row, sizeof(row), rx);
+    append_ranges(row, sizeof(row), tx);
     jstring s = (*c->env)->NewStringUTF(c->env, row);
     if (!s) return 0;
     (*c->env)->CallBooleanMethod(c->env, c->list, c->add, s);
@@ -165,10 +201,19 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                         snprintf(status, sizeof(status), "RF power requested %.3g W / readback %.3g W", requested / 1000.0, actual / 1000.0);
                     else snprintf(status, sizeof(status), "RF power setting failed (%d): %s", rc, rigerror(rc));
                 } else if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
-                    tune_thd74(rig, target, status, sizeof(status));
-                } else if (usb_tx_model(model) && target >= 100000 && target <= (model == 3087 ? 30000000 : 54000000)) {
-                    int f = rig_set_freq(rig, RIG_VFO_CURR, (freq_t)target);
+                    const freq_range_t *rx, *tx;
+                    default_ranges(rig->caps, &rx, &tx);
+                    if (range_supports(rx, target, target + 1500, RIG_MODE_USB))
+                        tune_thd74(rig, target, status, sizeof(status));
+                    else snprintf(status, sizeof(status), "Tune failed: outside Hamlib USB RX ranges");
+                } else if (usb_tx_model(model) && target >= 100000 && target <= 500000000) {
+                    const freq_range_t *rx, *tx;
+                    default_ranges(rig->caps, &rx, &tx);
                     rmode_t wanted_mode = icom_data_model(model) ? RIG_MODE_PKTUSB : RIG_MODE_USB;
+                    if (!range_supports(rx, target, target + 1500, wanted_mode))
+                        wanted_mode = wanted_mode == RIG_MODE_USB ? RIG_MODE_PKTUSB : RIG_MODE_USB;
+                    int f = range_supports(rx, target, target + 1500, wanted_mode)
+                        ? rig_set_freq(rig, RIG_VFO_CURR, (freq_t)target) : -RIG_EINVAL;
                     int m = f == RIG_OK ? rig_set_mode(rig, RIG_VFO_CURR, wanted_mode, RIG_PASSBAND_NOCHANGE) : f;
                     freq_t actual = 0;
                     rmode_t mode = RIG_MODE_NONE;

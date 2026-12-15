@@ -51,6 +51,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         completed = 0; skipped = 0
         usePtt = cat.pttEnabled
         if (cat.hamlibTx && !cat.hamlibTxReady) { stop("Hamlib PTT not ready"); return }
+        if (cat.hamlibTx && !cat.hamlibBandAllowsTx(station.frequency.toIntOrNull() ?: 0)) { stop("Hamlib TX frequency not supported"); return }
         if (!cat.none && !cat.network && cat.radio == CatRadio.X6100 && !usePtt) { stop("Enable CAT PTT for X6100"); return }
         if (cat.releaseWarning || !cat.powerReady(station.power)) { stop("RF power or CAT release unconfirmed"); return }
         if (usePtt && (!cat.active || cat.frequency == null)) { stop("CAT unavailable"); return }
@@ -109,6 +110,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
                     val remaining = target - preRollMs - now
                     if (remaining > 0) { handler.postDelayed(this, minOf(remaining, 100)); return }
                     if (remaining < -250) { stop("Missed UTC slot; arm again"); return }
+                    if (cat.hamlibTx && !cat.hamlibBandAllowsTx(station.frequency.toIntOrNull() ?: 0)) { stop("Hamlib TX frequency not supported"); return }
                     if ((cat.hamlibTx && !cat.hamlibTxReady) || !cat.powerReady(station.power) || cat.releaseWarning) { stop("RF power or CAT release unconfirmed"); return }
                     try { txBand = ReportBand.at(cat.frequency); beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }
@@ -179,6 +181,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     private fun checkRoute() {
         val t = track ?: return
         if (armed) return
+        if (wspr && cat.hamlibTx && !cat.hamlibBandAllowsTx(session?.frequency?.toIntOrNull() ?: 0)) { stop("Hamlib TX frequency not supported"); return }
         if (wspr && session?.let { !cat.powerReady(it.power) } == true) { stop("RF power unconfirmed"); return }
         try {
             val d = t.routedDevice

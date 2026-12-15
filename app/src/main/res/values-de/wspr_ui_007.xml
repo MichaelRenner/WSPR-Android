@@ -130,4 +130,6 @@
     <string name="wspr_tx_preparing">TX-Zeitplan wird vorbereitet…</string>
     <string name="station_settings">Stationsdaten</string>
     <string name="station_grid">Locator (4 oder 6 Zeichen)</string>
+    <string name="hamlib_rx_only">Nur RX</string>
+    <string name="hamlib_no_bands">Keine kompatiblen WSPR-Bänder im Hamlib-Profil.</string>
 </resources>

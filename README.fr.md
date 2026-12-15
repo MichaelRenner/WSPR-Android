@@ -4,7 +4,7 @@
 
 **Weak Signal Propagation Reporter sur votre smartphone ou tablette Android.**
 
-Version de développement actuelle : **0.2.2**. Android 10 ou version ultérieure.
+Version de développement actuelle : **0.2.22**. Android 10 ou version ultérieure.
 
 Développée par **DD0UL Digital Radio Labs**, WSPR pour Android transforme un appareil Android en interface de traitement numérique du signal et de commande d'une station radioamateur WSPR. Générez des signaux WSPR, décodez les transmissions reçues, observez la propagation et pilotez des émetteurs-récepteurs compatibles sans ordinateur dédié.
 
@@ -251,5 +251,7 @@ GPL-3.0-only.
 73 de Micha, DD0UL
 
 ## Intégration native de Hamlib (expérimentale)
+
+Le backend Hamlib USB intégré déduit les fréquences WSPR disponibles des plages de réception et des modes USB/PKTUSB du modèle choisi (y compris LF/MF et VHF/UHF si le profil implémenté le permet). La liste apparaît après connexion dans Settings et RX. Les bandes sans plage d'émission applicable ou profil TX autorisé sont indiquées **RX uniquement**. L'émission WSPR est bloquée si la fréquence et le mode relus ainsi que le décalage audio ne correspondent pas à une plage TX. Les données manquantes sont traitées de manière prudente. La première liste RX renseignée et sa liste TX correspondante décrivent la variante par défaut de Hamlib, et non une autorisation d'émettre locale ou une validation matérielle. Les profils USB/PTT expérimentaux déjà autorisés et les limites de réglage de la bande B du TH-D74 restent inchangés. Vérifier les limites régionales et la configuration du poste. Native USB CAT et rigctld externe conservent leur sélection de bande actuelle. Avec **None (Audio / VOX)**, toutes les bandes WSPR manuelles restent disponibles ; sélectionner la fréquence USB réelle avant les envois WSPRnet. Les envois via Hamlib intégré expérimental restent désactivés.
 
 Hamlib est destiné uniquement à la commande CAT des émetteurs-récepteurs. La commande des rotateurs et des tuners d’antenne externes est hors périmètre. Le fonctionnement autonome du tuner intégré reste inchangé. La compilation native et le transport USB sont encore en développement ; les pilotes CAT existants restent disponibles.

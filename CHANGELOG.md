@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.22
+- Derive the embedded Hamlib USB WSPR band list from model RX/TX ranges and USB/PKTUSB modes; mark RX-only bands and guard TX using actual frequency, mode and audio offset. Preserve the existing USB/PTT profile allowlist and TH-D74 tuning limits.
+- Keep manual CAT None bands and other CAT backends unchanged. Add localized labels and regression tests; hardware validation pending.
+
 ## 0.2.21
 - Add manual WSPR dial selection for CAT backend None (Audio / VOX), including 2200 m and 630 m. Show the selected band in RX and permit optional WSPRnet reports using the selected USB dial frequency. No band is assumed before selection; restart RX on changes and keep experimental Hamlib upload restrictions unchanged.
 - Add localized guidance and regression coverage for manual RX metadata and WSPRnet frequencies.

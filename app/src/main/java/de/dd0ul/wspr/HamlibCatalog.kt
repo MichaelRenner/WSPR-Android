@@ -1,7 +1,46 @@
 package de.dd0ul.wspr
 
 internal object HamlibCatalog {
-    data class Model(val id: Int, val manufacturer: String, val name: String)
+    data class FrequencyRange(val fromHz: Long, val toHz: Long, val modes: Int) {
+        fun covers(from: Long, to: Long, mode: Int) =
+            from >= fromHz && to <= toHz && from <= to && (modes and mode) != 0
+    }
+    const val USB = 1
+    const val PKTUSB = 2
+    data class Model(val id: Int, val manufacturer: String, val name: String,
+        val rxRanges: List<FrequencyRange> = emptyList(), val txRanges: List<FrequencyRange> = emptyList())
+
+    internal fun parseRanges(value: String): List<FrequencyRange> = value.split(';').mapNotNull { item ->
+        val p = item.split(',')
+        if (p.size != 3) return@mapNotNull null
+        val from = p[0].toLongOrNull() ?: return@mapNotNull null
+        val to = p[1].toLongOrNull() ?: return@mapNotNull null
+        val modes = p[2].toIntOrNull() ?: return@mapNotNull null
+        if (from < 0 || to < from || modes !in 1..3) null else FrequencyRange(from, to, modes)
+    }
+    fun tuneMode(model: Model, dial: Dial): Int? {
+        if (!supportsTune(model)) return null
+        if (isThd74(model) && dial.hz !in 100000L..54000000L) return null
+        if (dial.hz !in 100000L..500000000L) return null
+        val modes = when {
+            isThd74(model) -> listOf(USB)
+            isIcomUsb(model) || isX6100(model) -> listOf(PKTUSB, USB)
+            else -> listOf(USB, PKTUSB)
+        }
+        return modes.firstOrNull { mode -> model.rxRanges.any { it.covers(dial.hz, dial.hz + 1500L, mode) } }
+    }
+    fun bands(model: Model): List<Dial> = Dial.manual.filter { tuneMode(model, it) != null }
+    fun txAllowed(model: Model, dialHz: Long?, mode: Int, audioHz: Int): Boolean {
+        if (!supportsPtt(model) || dialHz == null || dialHz !in 100000L..500000000L ||
+            mode !in listOf(USB, PKTUSB) || audioHz !in 200..3000) return false
+        // WSPR occupies four tones, about 6 Hz total including a margin.
+        val start = dialHz + audioHz
+        return model.rxRanges.any { it.covers(dialHz, start + 6, mode) } &&
+            model.txRanges.any { it.covers(start, start + 6, mode) }
+    }
+    fun bandLabel(model: Model, dial: Dial, audioHz: Int, rxOnlyLabel: String): String =
+        dial.label + if (tuneMode(model, dial)?.let { txAllowed(model, dial.hz, it, audioHz) } == true)
+            "" else " · $rxOnlyLabel"
     private external fun nativeRead(model: Int, endpoint: String, observer: java.util.function.Predicate<String>?, tune: java.util.function.LongSupplier?, tuneResult: java.util.function.Consumer<String>?): String
     @Synchronized fun readDummy(model: Model): String {
         require(model.id == 1) { "Only Dummy is enabled in this test stage" }
@@ -37,8 +76,8 @@ internal object HamlibCatalog {
             System.loadLibrary("hamlib")
             System.loadLibrary("hamlibcatalog")
             nativeModels().mapNotNull { row ->
-                val p = row.split('\t', limit = 3)
-                if (p.size != 3) null else p[0].toIntOrNull()?.let { Model(it, p[1], p[2]) }
+                val p = row.split('\t', limit = 5)
+                if (p.size != 5) null else p[0].toIntOrNull()?.let { Model(it, p[1], p[2], parseRanges(p[3]), parseRanges(p[4])) }
             }.distinctBy { it.id }.sortedWith(compareBy<Model, String>(String.CASE_INSENSITIVE_ORDER) { it.manufacturer }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
         } catch (e: LinkageError) { loadError = e.toString(); android.util.Log.e("HamlibCatalog", "Native load failed", e); emptyList() }
     }

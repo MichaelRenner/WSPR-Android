@@ -130,4 +130,6 @@
     <string name="wspr_tx_preparing">Preparing TX schedule…</string>
     <string name="station_settings">Station settings</string>
     <string name="station_grid">Grid locator (4 or 6 characters)</string>
+    <string name="hamlib_rx_only">RX only</string>
+    <string name="hamlib_no_bands">No compatible WSPR bands in the Hamlib profile.</string>
 </resources>
