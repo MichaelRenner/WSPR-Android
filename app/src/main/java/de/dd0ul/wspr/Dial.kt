@@ -10,6 +10,8 @@ internal data class Dial(val band: String, val hz: Long) {
             Dial("40 m", 7038600), Dial("30 m", 10138700), Dial("20 m", 14095600),
             Dial("17 m", 18104600), Dial("15 m", 21094600), Dial("12 m", 24924600),
             Dial("10 m", 28124600), Dial("6 m", 50293000), Dial("2 m", 144489000), Dial("70 cm", 432300000))
+        // Manual operation is not restricted by the selected CAT radio profile.
+        val manual = listOf(Dial("2200 m", 136000), Dial("630 m", 474200)) + all
         fun forRadio(model: CatRadio) = all.filter { when (model) {
             CatRadio.FTX1, CatRadio.FT897, CatRadio.IC705, CatRadio.IC706MKIIG, CatRadio.THD74, CatRadio.THD75 -> true
             CatRadio.IC706, CatRadio.IC706MKII -> it.hz < 150000000

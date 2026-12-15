@@ -115,7 +115,11 @@
     <string name="rig_ptt">CAT PTT via rigctld</string>
     <string name="upload_enable">Send reception reports to WSPRnet</string>
     <string name="upload_hint">New RX decodes only. Publishes your callsign, locator and reception data.</string>
-    <string name="upload_hint_verbose">Requires a confirmed USB dial frequency from CAT; unresolved calls are skipped. Disable for local test signals.</string>
+    <string name="manual_dial_choose">Manual WSPR dial frequency (no CAT)</string>
+    <string name="manual_dial_unselected">No band selected</string>
+    <string name="manual_dial_hint">Set the radio manually to the displayed dial frequency in USB or compatible USB data mode. Select the band again whenever you retune. WSPRnet uploads require a selected band.</string>
+    <string name="manual_dial_current">Manual VFO: %1$s</string>
+    <string name="upload_hint_verbose">Requires CAT-confirmed USB dial frequency or a manually selected dial in None (Audio / VOX). Unresolved calls are skipped. Disable for local test signals.</string>
     <string name="verbose_info">Verbose Info</string>
     <string name="upload_status">Upload: %1$d pending · %2$d sent · %3$d failed · %4$d skipped</string>
     <string name="cat_handheld_rx_only">RX only — Band B</string>

@@ -6,7 +6,13 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class RxMetadata(val call: String, val grid: String, val dialHz: Long, val uploadAllowed: Boolean = true)
+data class RxMetadata(val call: String, val grid: String, val dialHz: Long, val uploadAllowed: Boolean = true) {
+    companion object {
+        // Only an explicitly selected WSPR dial is accepted in manual operation.
+        internal fun manual(call: String, grid: String, dialHz: Long?): RxMetadata? =
+            Dial.manual.firstOrNull { it.hz == dialHz }?.let { RxMetadata(call, grid, it.hz) }
+    }
+}
 
 internal object SpotUpload {
     private val date = DateTimeFormatter.ofPattern("yyMMdd").withZone(ZoneOffset.UTC)

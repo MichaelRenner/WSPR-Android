@@ -100,6 +100,8 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
     var hamlibMode by remember { mutableStateOf(false) }
+    // Confirm the physical VFO at each new app session; keep the selection on rotation.
+    var manualDialHz by rememberSaveable { mutableStateOf<Long?>(null) }
     var hamlibReading by remember { mutableStateOf(false) }
     var hamlibPolling by remember { mutableStateOf(false) }
     var hamlibLive by remember { mutableStateOf<HamlibLiveRequest?>(null) }
@@ -208,8 +210,13 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
             }
         }
     }
-    val rxMetadata = if (hamlibMode) hamlibHz?.let { RxMetadata(s.call, s.grid, it, uploadAllowed = false) }
-        else cat.rxDialFrequency?.let { RxMetadata(s.call, s.grid, it) }
+    val manualMode = cat.none && !hamlibMode
+    val manualDial = Dial.manual.firstOrNull { it.hz == manualDialHz }
+    val rxMetadata = when {
+        hamlibMode -> hamlibHz?.let { RxMetadata(s.call, s.grid, it, uploadAllowed = false) }
+        manualMode -> RxMetadata.manual(s.call, s.grid, manualDialHz)
+        else -> cat.rxDialFrequency?.let { RxMetadata(s.call, s.grid, it) }
+    }
     LaunchedEffect(rxMetadata, uploader.enabled) { rx.stop() }
     val languageCodes = listOf("system", "de", "en", "fr")
     var language by remember { mutableStateOf(languagePrefs.getString("language", "system")?.takeIf { it in languageCodes } ?: "system") }
@@ -426,6 +433,10 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             Text(ui(R.string.rx_allow_mic))
                         }
                         Text(ui.status(rx.status))
+                        if (manualMode) {
+                            Text(manualDial?.let { ui(R.string.manual_dial_current, it.label) }
+                                ?: ui(R.string.manual_dial_unselected))
+                        }
                         Text(ui(R.string.wspr_rms, rx.level))
                         LinearProgressIndicator(progress = { ((rx.level + 80f) / 80f).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
                         Waterfall(rx.rows, if (rx.rows.isEmpty()) s.frequency.toIntOrNull()?.coerceIn(200,3000) ?: 1500 else rx.center, waterfallGain, waterfallBlack)
@@ -454,7 +465,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                                 Text(listOf(spot.call, spot.grid, "${spot.dbm} dBm").filter { it.isNotEmpty() }.joinToString("  "), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(if (spot.quality.isFinite()) ui(R.string.wspr_rx_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt, spot.quality * 100) else ui(R.string.wspr_rx_native_detail, fmt.format(Instant.ofEpochMilli(spot.utcMillis)), spot.hz, spot.dt), style = MaterialTheme.typography.bodySmall)
                                 spot.dialHz?.let { dial ->
-                                    val band = Dial.all.minByOrNull { kotlin.math.abs(it.hz - dial) }?.takeIf { kotlin.math.abs(it.hz - dial) <= 3000 }?.band.orEmpty()
+                                    val band = Dial.manual.minByOrNull { kotlin.math.abs(it.hz - dial) }?.takeIf { kotlin.math.abs(it.hz - dial) <= 3000 }?.band.orEmpty()
                                     Text(String.format(Locale.ROOT, "%.6f MHz%s", (dial + spot.hz) / 1e6, if (band.isEmpty()) "" else " · $band"), color = MaterialTheme.colorScheme.primary)
                                 }
                                 spot.snrDb?.let { Text(ui(R.string.wspr_rx_snr, it), style = MaterialTheme.typography.bodySmall) }
@@ -520,6 +531,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             enabled = !hamlibReading && !hamlibPolling && hamlibLive == null && !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
                             rx.stop(); audio.stop()
                             val index = modes.indexOf(it)
+                            manualDialHz = null
                             hamlibMode = index == 2
                             hamlibResult.value = ""
                             hamlibTuneStatus.value = ""
@@ -542,8 +554,21 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                                 }
                                 if (hamlibLive?.model?.let(HamlibCatalog::isThd74) == true) Text("Band B / VFO; use a fine tuning step that matches the WSPR dial frequency.")
                             }
-                        } else if (cat.none) Text(ui(R.string.cat_none_hint))
-                        else {
+                        } else if (cat.none) {
+                            Text(ui(R.string.cat_none_hint))
+                            Text(ui(R.string.manual_dial_choose))
+                            val unselected = ui(R.string.manual_dial_unselected)
+                            Choice(manualDial?.label ?: unselected, listOf(unselected) + Dial.manual.map { it.label },
+                                enabled = !audio.active && !cat.releaseWarning) { label ->
+                                val next = Dial.manual.firstOrNull { it.label == label }?.hz
+                                if (next != manualDialHz) {
+                                    // Never report a partially captured slot under a different band.
+                                    rx.stop()
+                                    manualDialHz = next
+                                }
+                            }
+                            Text(ui(R.string.manual_dial_hint))
+                        } else {
                         val nativeManufacturer = cat.radio.label.substringBefore(" ")
                         val nativeManufacturers = CatRadio.entries.map { it.label.substringBefore(" ") }.distinct().sorted()
                         Text("Manufacturer")

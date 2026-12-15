@@ -9,6 +9,17 @@ class SpotUploadTest {
     private val receiver = RxMetadata("DD0UL", "JN58td", 14095600)
     private val spot = WsprRxDecoder.Spot(Instant.parse("2026-12-06T23:58:00Z").toEpochMilli(),
         1501.2, -0.3, "DL1ABC", "JO62", 23, Double.NaN, snrDb = -18.0, drift = -1)
+    @Test fun manualDialRequiresExplicitKnownBand() {
+        assertNull(RxMetadata.manual("DD0UL", "JN58td", null))
+        assertNull(RxMetadata.manual("DD0UL", "JN58td", 123456L))
+        val manual = requireNotNull(RxMetadata.manual("DD0UL", "JN58td", 474200L))
+        val fields = SpotUpload.fields(manual, spot)
+        assertEquals("0.475700", fields["rqrg"])
+        assertEquals("0.475701", fields["tqrg"])
+        assertTrue(manual.uploadAllowed)
+        assertTrue(runCatching { SpotUpload.fields(manual.copy(uploadAllowed = false), spot) }.isFailure)
+        assertEquals(14095600L, requireNotNull(RxMetadata.manual("DD0UL", "JN58td", 14095600L)).dialHz)
+    }
     @Test fun frequencyUtcAndLocale() {
         val previous = Locale.getDefault()
         try {

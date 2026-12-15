@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.21
+- Add manual WSPR dial selection for CAT backend None (Audio / VOX), including 2200 m and 630 m. Show the selected band in RX and permit optional WSPRnet reports using the selected USB dial frequency. No band is assumed before selection; restart RX on changes and keep experimental Hamlib upload restrictions unchanged.
+- Add localized guidance and regression coverage for manual RX metadata and WSPRnet frequencies.
+
 ## 0.2.1
 - First armed transmission uses the next eligible slot irrespective of repeat probability. Preselect subsequent repeat slots using independent probability draws and show actual next-TX UTC/countdown. Count skipped slots only as they occur; retain live RX and all TX safety checks.
 - Add deterministic scheduler tests and localized idle/preparing status. Update README.

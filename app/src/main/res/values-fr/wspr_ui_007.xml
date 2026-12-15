@@ -115,7 +115,11 @@
     <string name="rig_ptt">PTT CAT via rigctld</string>
     <string name="upload_enable">Envoyer les réceptions à WSPRnet</string>
     <string name="upload_hint">Nouveaux décodages RX uniquement. Publie votre indicatif, locator et données de réception.</string>
-    <string name="upload_hint_verbose">Nécessite une fréquence USB confirmée par CAT ; les indicatifs inconnus sont ignorés. Désactiver pour les signaux de test locaux.</string>
+    <string name="manual_dial_choose">Fréquence WSPR manuelle du VFO (sans CAT)</string>
+    <string name="manual_dial_unselected">Aucune bande sélectionnée</string>
+    <string name="manual_dial_hint">Régler le poste manuellement sur la fréquence affichée en USB ou en mode données USB compatible. Actualiser la sélection après chaque changement de bande. Les envois WSPRnet nécessitent une bande sélectionnée.</string>
+    <string name="manual_dial_current">VFO manuel : %1$s</string>
+    <string name="upload_hint_verbose">Nécessite une fréquence USB confirmée par CAT ou une sélection manuelle avec None (Audio / VOX). Les indicatifs inconnus sont ignorés. Désactiver pour les signaux de test locaux.</string>
     <string name="verbose_info">Informations détaillées</string>
     <string name="upload_status">Envoi : %1$d en attente · %2$d envoyés · %3$d échoués · %4$d ignorés</string>
     <string name="cat_handheld_rx_only">Réception uniquement — bande B</string>

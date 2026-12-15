@@ -115,7 +115,11 @@
     <string name="rig_ptt">CAT-PTT über rigctld</string>
     <string name="upload_enable">Empfangsmeldungen an WSPRnet senden</string>
     <string name="upload_hint">Nur neue RX-Dekodierungen. Veröffentlicht eigenes Rufzeichen, Locator und Empfangsdaten.</string>
-    <string name="upload_hint_verbose">Benötigt eine bestätigte USB-Dialfrequenz über CAT; unbekannte Rufzeichen werden übersprungen. Für lokale Testsignale ausschalten.</string>
+    <string name="manual_dial_choose">Manuelle WSPR-Dialfrequenz (ohne CAT)</string>
+    <string name="manual_dial_unselected">Kein Band gewählt</string>
+    <string name="manual_dial_hint">Funkgerät manuell auf die angezeigte Dialfrequenz in USB oder einem passenden USB-Datenmodus einstellen. Nach jedem Bandwechsel die Auswahl aktualisieren. WSPRnet-Uploads erfordern ein gewähltes Band.</string>
+    <string name="manual_dial_current">Manueller VFO: %1$s</string>
+    <string name="upload_hint_verbose">Benötigt eine CAT-bestätigte USB-Dialfrequenz oder eine manuelle Bandwahl bei None (Audio / VOX). Unbekannte Rufzeichen werden übersprungen. Für lokale Testsignale ausschalten.</string>
     <string name="verbose_info">Ausführliche Informationen</string>
     <string name="upload_status">Upload: %1$d ausstehend · %2$d gesendet · %3$d fehlgeschlagen · %4$d übersprungen</string>
     <string name="cat_handheld_rx_only">Nur Empfang — Band B</string>
