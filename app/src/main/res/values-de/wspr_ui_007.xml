@@ -89,7 +89,7 @@
     <string name="cat_error">USB-Kommunikationsfehler</string>
     <string name="cat_timeout">Keine Frequenzantwort. Port und Baudrate prüfen.</string>
     <string name="cat_frequency">VFO · %1$,d Hz</string>
-    <string name="cat_connect">CAT-Verbindung erneut versuchen</string>
+    <string name="cat_connect">CAT verbinden</string>
     <string name="cat_disconnect">CAT trennen</string>
     <string name="ptt_enable">CAT-PTT für WSPR (FTX-1)</string>
     <string name="ptt_unconfirmed">Empfang unbestätigt. TX-Anzeige am FTX-1 prüfen.</string>

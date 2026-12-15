@@ -100,6 +100,8 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val systemLanguage = LocalConfiguration.current.locales[0]?.language ?: "en"
     val languagePrefs = remember(context) { context.getSharedPreferences("wspr_ui", Context.MODE_PRIVATE) }
     var hamlibMode by remember { mutableStateOf(false) }
+    var selectedHamlibModel by remember { mutableStateOf<HamlibCatalog.Model?>(null) }
+    var catManuallyDisconnected by rememberSaveable { mutableStateOf(false) }
     // Confirm the physical VFO at each new app session; keep the selection on rotation.
     var manualDialHz by rememberSaveable { mutableStateOf<Long?>(null) }
     var hamlibReading by remember { mutableStateOf(false) }
@@ -123,6 +125,9 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val hamlibPowerMw = if (hamlibHz != null && hamlibLive?.model?.let(HamlibCatalog::supportsPtt) == true)
         Regex("RF power: ([0-9]+(?:[.][0-9]+)?) W").find(hamlibLine)?.groupValues?.get(1)?.toDoubleOrNull()?.let { (it * 1000).toInt() }?.takeIf { it > 0 }
         else null
+    val rxOnlySettings = if (hamlibMode)
+        HamlibCatalog.rxOnlySettings(hamlibLive?.model ?: selectedHamlibModel, hamlibHz, s.frequency.toIntOrNull() ?: 1500)
+        else cat.rxOnly
     LaunchedEffect(hamlibPowerMw) {
         hamlibPowerMw?.let {
             val best = RfPower.bestMatch(it)
@@ -193,11 +198,11 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     var verboseInfo by remember { mutableStateOf(languagePrefs.getBoolean("verbose_info", false)) }
     var waterfallGain by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_gain", 0f)) }
     var waterfallBlack by remember { mutableFloatStateOf(languagePrefs.getFloat("waterfall_black", -100f)) }
-    LaunchedEffect(foreground, cat.none, cat.network, cat.host, cat.port, cat.radio, cat.baud) {
+    LaunchedEffect(foreground, cat.none, cat.network, cat.host, cat.port, cat.radio, cat.baud, catManuallyDisconnected) {
         // Debounce endpoint edits; never enable CAT PTT automatically.
-        if (foreground && !cat.none && !audio.active && !cat.active && !cat.releaseWarning) {
+        if (foreground && !catManuallyDisconnected && !cat.none && !audio.active && !cat.active && !cat.releaseWarning) {
             delay(750)
-            if (!cat.active && !audio.active && !cat.none && !cat.releaseWarning) cat.connect()
+            if (!catManuallyDisconnected && !cat.active && !audio.active && !cat.none && !cat.releaseWarning) cat.connect()
         }
     }
     LaunchedEffect(cat.active, cat.frequency, cat.powerSync, cat.tuning, audio.active, cat.none, cat.network, cat.radio) {
@@ -538,19 +543,21 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             rx.stop(); audio.stop()
                             val index = modes.indexOf(it)
                             manualDialHz = null
+                            catManuallyDisconnected = false
                             hamlibMode = index == 2
                             hamlibResult.value = ""
                             hamlibTuneStatus.value = ""
                             cat.transport(listOf("none", "usb", "none", "network")[index])
                         }
                         if (hamlibMode) {
-                            Text("Experimental TX: supported USB profiles only. Confirmed CAT PTT, USB/data mode and RF power required. WSPRnet uploads disabled.")
-                            if (cat.hamlibTx && !cat.hamlibTxReady && !audio.active)
+                            if (!rxOnlySettings) Text("Experimental TX: supported USB profiles only. Confirmed CAT PTT, USB/data mode and RF power required. WSPRnet uploads disabled.")
+                            if (!rxOnlySettings && cat.hamlibTx && !cat.hamlibTxReady && !audio.active)
                                 Text("Waiting for Hamlib PTT OFF confirmation.")
                             HamlibCatalogSettings(cat.none && !audio.active,
                                 hamlibReading || hamlibPolling || hamlibLive != null, verboseInfo, { hamlibReading = it },
                                 onConnect = { hamlibTuneStatus.value = ""; hamlibLive = it }, live = hamlibLive != null,
-                                onDisconnect = { audio.stop(); hamlibTuneTarget.set(0); hamlibLive = null; hamlibResult.value = "" }, liveReadback = hamlibReadback)
+                                onDisconnect = { rx.stop(); audio.stop(); hamlibTuneTarget.set(0); hamlibLive = null; hamlibResult.value = "" },
+                                 liveReadback = hamlibReadback, onModelSelected = { selectedHamlibModel = it })
                             if (hamlibLive?.model?.let(HamlibCatalog::supportsTune) == true) {
                                 val model = requireNotNull(hamlibLive).model
                                 val bands = HamlibCatalog.bands(model)
@@ -583,25 +590,25 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         Text("Manufacturer")
                         Choice(nativeManufacturer, nativeManufacturers, enabled = !audio.active && !cat.power.busy) { manufacturer ->
                             val model = CatRadio.entries.first { it.label.substringBefore(" ") == manufacturer }
-                            rx.stop(); cat.select(model, model.baud)
+                            rx.stop(); catManuallyDisconnected = false; cat.select(model, model.baud)
                         }
                         Text("Transceiver")
                         Choice(cat.radio.label, CatRadio.entries.filter { it.label.substringBefore(" ") == nativeManufacturer }.map { it.label }, enabled = !audio.active && !cat.power.busy) { label ->
                             val model = CatRadio.entries.first { it.label == label }
-                            rx.stop(); cat.select(model, model.baud)
+                            rx.stop(); catManuallyDisconnected = false; cat.select(model, model.baud)
                         }
                         if (cat.rxOnly) Text(ui(R.string.cat_handheld_rx_only))
                         if (cat.handheldUsb) Text(ui(R.string.cat_handheld_hint))
                         if (cat.network) {
-                            OutlinedTextField(cat.host, { cat.endpoint(it, cat.port) }, label = { Text(ui(R.string.rig_host)) }, singleLine = true, enabled = !audio.active, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(cat.port, { cat.endpoint(cat.host, it) }, label = { Text(ui(R.string.rig_port)) }, singleLine = true, enabled = !audio.active, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(cat.host, { catManuallyDisconnected = false; cat.endpoint(it, cat.port) }, label = { Text(ui(R.string.rig_host)) }, singleLine = true, enabled = !audio.active, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(cat.port, { catManuallyDisconnected = false; cat.endpoint(cat.host, it) }, label = { Text(ui(R.string.rig_port)) }, singleLine = true, enabled = !audio.active, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                             Text(ui(R.string.rig_hint))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active && !cat.rxOnly)
+                            if (!rxOnlySettings) Row(verticalAlignment = Alignment.CenterVertically) {
+                                 Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
                                 Text(ui(R.string.rig_ptt))
                             }
                         } else {
-                        if (cat.radio in setOf(CatRadio.FTX1, CatRadio.X6100)) {
+                        if (!rxOnlySettings && cat.radio in setOf(CatRadio.FTX1, CatRadio.X6100)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Switch(cat.pttEnabled, { cat.pttEnabled = it }, enabled = !audio.active)
                                 Spacer(Modifier.width(10.dp))
@@ -612,17 +619,24 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             else if (cat.radio == CatRadio.FT897) listOf(4800, 9600, 38400)
                             else if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else listOf(4800, 9600, 19200, 38400, 115200)
-                        Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { cat.select(cat.radio, it.substringBefore(" ").toInt()) }
+                        Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { catManuallyDisconnected = false; cat.select(cat.radio, it.substringBefore(" ").toInt()) }
                         }
-                        if (!cat.active) TextButton(onClick = { cat.connect() },
-                            enabled = !audio.active && !cat.releaseWarning) { Text(ui(R.string.cat_connect)) }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(cat.powerSync, { cat.configurePowerSync(it) }, enabled = cat.powerSupported && !audio.active && !cat.tuning && !cat.power.busy)
+                        Text(ui(cat.status))
+                         if (cat.active) Button(onClick = {
+                             catManuallyDisconnected = true
+                             rx.stop(); audio.stop(); cat.stop()
+                         }, enabled = !audio.active && !cat.releaseWarning) { Text(ui(R.string.cat_disconnect)) }
+                         else Button(onClick = { catManuallyDisconnected = false; cat.connect() },
+                             enabled = !audio.active && !cat.releaseWarning) { Text(ui(R.string.cat_connect)) }
+                        if (!rxOnlySettings) {
+                         Row(verticalAlignment = Alignment.CenterVertically) {
+                             Switch(cat.powerSync, { cat.configurePowerSync(it) }, enabled = cat.powerSupported && !audio.active && !cat.tuning && !cat.power.busy)
                             Spacer(Modifier.width(10.dp))
                             Text(ui(R.string.rf_power_sync))
                         }
                         Text(ui(if (cat.powerSupported) R.string.rf_power_hint else R.string.rf_power_unsupported))
                         if (cat.powerSupported && verboseInfo) Text(ui(R.string.rf_power_hint_verbose))
+                         }
                         Text(ui(R.string.dial_choose))
                         val bands = if (cat.network && !cat.rxOnly) Dial.all else Dial.forRadio(cat.radio)
                         val current = bands.firstOrNull { it.hz == cat.frequency }
@@ -637,7 +651,8 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         if (cat.tuning) Text(ui(R.string.dial_tuning))
                         if (cat.tuneFailed) Text(ui(R.string.dial_failed), color = MaterialTheme.colorScheme.error)
                         }
-                        Text(ui(R.string.wspr_power))
+                        if (!rxOnlySettings) {
+                         Text(ui(R.string.wspr_power))
                         val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
                         Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels,
                             enabled = if (hamlibMode) hamlibLive?.model?.let(HamlibCatalog::supportsPtt) == true && hamlibHz != null && !hamlibTuning && !audio.active && !cat.releaseWarning else !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
@@ -657,8 +672,11 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                                 Text(ui(R.string.rf_power_refresh))
                             }
                         }
-                        Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
-                        Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
+                        }
+                         Text(ui(R.string.wspr_interfaces), style = MaterialTheme.typography.titleLarge)
+                        if (!rxOnlySettings) {
+                             Text(ui(R.string.wspr_output_tx)); DeviceChoice(s.output, audio.outputs, audio, ui) { update(s.copy(output = it)) }
+                         }
                         Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
                         Text(ui(R.string.wspr_saved))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -793,7 +811,8 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
 }
 
 @Composable private fun HamlibCatalogSettings(usbAllowed: Boolean, reading: Boolean, verboseInfo: Boolean, setReading: (Boolean) -> Unit,
-    onConnect: (HamlibLiveRequest) -> Unit, live: Boolean, onDisconnect: () -> Unit, liveReadback: String) {
+    onConnect: (HamlibLiveRequest) -> Unit, live: Boolean, onDisconnect: () -> Unit, liveReadback: String,
+    onModelSelected: (HamlibCatalog.Model) -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("hamlib_catalog", Context.MODE_PRIVATE) }
     val models = remember { HamlibCatalog.models }
@@ -805,6 +824,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
     val manufacturers = remember(models) { models.map { manufacturerName(it.manufacturer) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER) }
     var selected by remember { mutableStateOf(models.firstOrNull { it.id == prefs.getInt("model", -1) } ?: models.first()) }
+    androidx.compose.runtime.SideEffect { onModelSelected(selected) }
     if (verboseInfo) Text("Hamlib 4.6.2 – ${models.size} models / ${manufacturers.size} manufacturers")
     Text("Manufacturer")
     HamlibChoice(manufacturerName(selected.manufacturer), manufacturers, enabled = !reading) { manufacturer ->

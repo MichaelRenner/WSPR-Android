@@ -20,7 +20,8 @@ internal object HamlibCatalog {
     }
     fun tuneMode(model: Model, dial: Dial): Int? {
         if (!supportsTune(model)) return null
-        if (isThd74(model) && dial.hz !in 100000L..54000000L) return null
+        // Hamlib 4.6.2 omits the Band B HF receiver; keep the existing RX-only tuning limits.
+        if (isThd74(model)) return if (dial.hz in 100000L..53998500L) USB else null
         if (dial.hz !in 100000L..500000000L) return null
         val modes = when {
             isThd74(model) -> listOf(USB)
@@ -37,6 +38,12 @@ internal object HamlibCatalog {
         val start = dialHz + audioHz
         return model.rxRanges.any { it.covers(dialHz, start + 6, mode) } &&
             model.txRanges.any { it.covers(start, start + 6, mode) }
+    }
+    fun rxOnlySettings(model: Model?, dialHz: Long?, audioHz: Int): Boolean {
+        if (model == null || !supportsPtt(model)) return true
+        val dial = Dial.manual.firstOrNull { it.hz == dialHz } ?: return false
+        val mode = tuneMode(model, dial) ?: return true
+        return !txAllowed(model, dial.hz, mode, audioHz.takeIf { it in 200..3000 } ?: 1500)
     }
     fun bandLabel(model: Model, dial: Dial, audioHz: Int, rxOnlyLabel: String): String =
         dial.label + if (tuneMode(model, dial)?.let { txAllowed(model, dial.hz, it, audioHz) } == true)

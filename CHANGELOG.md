@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.23
+- Restore TH-D74 Hamlib HF WSPR RX band selection with a Band B RX-only override for incomplete Hamlib 4.6.2 ranges; retain the existing 100 kHz–54 MHz limit, tuning-step and USB readback checks, and TX lockout.
+- Show CAT status and Connect/Disconnect for native USB and network CAT. Respect manual disconnect until reconnect or configuration change.
+- Hide RF power synchronization, TX power, PTT and TX audio output settings for RX-only radios and known RX-only Hamlib bands. Add regression tests; hardware validation pending.
+
 ## 0.2.22
 - Derive the embedded Hamlib USB WSPR band list from model RX/TX ranges and USB/PKTUSB modes; mark RX-only bands and guard TX using actual frequency, mode and audio offset. Preserve the existing USB/PTT profile allowlist and TH-D74 tuning limits.
 - Keep manual CAT None bands and other CAT backends unchanged. Add localized labels and regression tests; hardware validation pending.

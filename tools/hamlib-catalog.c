@@ -86,7 +86,7 @@ static int icom_data_model(int model) {
 }
 /* Explicit RX tuning; PTT commands use the same session below. */
 static void tune_thd74(RIG *rig, jlong target, char *out, size_t size) {
-    if (strcmp(rig->caps->model_name, "TH-D74") != 0 || target < 100000 || target > 54000000) {
+    if (strcmp(rig->caps->model_name, "TH-D74") != 0 || target < 100000 || target > 54000000 - 1500) {
         snprintf(out, size, "Tune failed: unsupported RX target"); return;
     }
     vfo_t vfo = RIG_VFO_NONE;
@@ -201,11 +201,8 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                         snprintf(status, sizeof(status), "RF power requested %.3g W / readback %.3g W", requested / 1000.0, actual / 1000.0);
                     else snprintf(status, sizeof(status), "RF power setting failed (%d): %s", rc, rigerror(rc));
                 } else if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
-                    const freq_range_t *rx, *tx;
-                    default_ranges(rig->caps, &rx, &tx);
-                    if (range_supports(rx, target, target + 1500, RIG_MODE_USB))
-                        tune_thd74(rig, target, status, sizeof(status));
-                    else snprintf(status, sizeof(status), "Tune failed: outside Hamlib USB RX ranges");
+                    /* Hamlib omits Band B HF RX; dedicated tuner checks range, VFO, step and readback. */
+                    tune_thd74(rig, target, status, sizeof(status));
                 } else if (usb_tx_model(model) && target >= 100000 && target <= 500000000) {
                     const freq_range_t *rx, *tx;
                     default_ranges(rig->caps, &rx, &tx);

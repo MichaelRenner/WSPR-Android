@@ -4,7 +4,7 @@
 
 **Weak Signal Propagation Reporter on your Android phone or tablet.**
 
-Current development version: **0.2.22**. Android 10 or later.
+Current development version: **0.2.23**. Android 10 or later.
 
 Developed by **DD0UL Digital Radio Labs**, WSPR for Android turns an Android device into the digital signal processing and control interface of an amateur radio WSPR station. Generate WSPR signals, decode received transmissions, observe propagation and control compatible transceivers without a dedicated desktop computer.
 
@@ -175,6 +175,8 @@ These examples are not exhaustive. Mixed configurations, external sound cards, i
 ### Native Hamlib integration (experimental)
 
 The embedded Hamlib USB backend derives available WSPR dial frequencies from the selected model's receive frequency ranges and supported USB/PKTUSB modes (including LF/MF and VHF/UHF where supported by the implemented profile). The list is shown after connection in Settings and RX. Bands without an applicable transmit range or TX-enabled profile are marked **RX only**; WSPR transmission is blocked if the current readback frequency, mode and audio offset fall outside the applicable TX range. Missing range information is treated conservatively. The first populated RX range list and its corresponding TX list are used; these describe Hamlib's default model variant, not local licensing or verified hardware capabilities. The existing experimental USB/PTT allowlist and TH-D74 Band B tuning limits still apply. The operator must verify regional band limits and correct radio configuration. Native USB CAT and external rigctld retain their existing band selection. In **None (Audio / VOX)** all manual WSPR bands remain available; select the actual USB dial frequency before enabling WSPRnet uploads. Experimental embedded Hamlib uploads remain disabled.
+
+The TH-D74 uses a dedicated Band B RX-only tuning override (100 kHz–54 MHz) because Hamlib 4.6.2 omits its HF receive range. RX-only profiles and selected RX-only Hamlib WSPR bands hide TX-related settings. Native CAT provides Connect/Disconnect and connection status.
 
 The Android Hamlib integration is intended for transceiver CAT control only. Antenna rotator and external antenna tuner control are outside the scope of the app. This does not disable autonomous tuner operation on the transceiver. Native Hamlib compilation and Android USB transport are still under development; the existing CAT drivers remain available.
 

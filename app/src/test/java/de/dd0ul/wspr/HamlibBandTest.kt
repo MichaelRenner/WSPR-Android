@@ -31,6 +31,29 @@ class HamlibBandTest {
         assertFalse(HamlibCatalog.txAllowed(handheld, 14095600L, 2, 1500))
     }
 
+    @Test fun thd74HfRxOverrideNeverEnablesTx() {
+        val handheld = HamlibCatalog.Model(1, "Kenwood", "TH-D74",
+            HamlibCatalog.parseRanges("118000000,174000000,1;320000000,524000000,1;"))
+        val bands = HamlibCatalog.bands(handheld)
+        assertTrue(bands.any { it.band == "20 m" })
+        assertTrue(bands.any { it.band == "630 m" })
+        assertTrue(bands.any { it.band == "6 m" })
+        assertFalse(bands.any { it.band == "2 m" })
+        assertFalse(bands.any { it.band == "70 cm" })
+        assertNull(HamlibCatalog.tuneMode(handheld, Dial("edge", 54000000L)))
+        assertTrue(bands.all { HamlibCatalog.bandLabel(handheld, it, 1500, "RX only").endsWith("RX only") })
+        assertFalse(HamlibCatalog.txAllowed(handheld, 14095600L, HamlibCatalog.USB, 1500))
+        assertTrue(HamlibCatalog.rxOnlySettings(handheld, null, 1500))
+    }
+
+    @Test fun rxOnlySettingsFollowModelAndKnownBand() {
+        assertTrue(HamlibCatalog.rxOnlySettings(null, null, 1500))
+        assertFalse(HamlibCatalog.rxOnlySettings(model, null, 1500))
+        assertFalse(HamlibCatalog.rxOnlySettings(model, 14095600L, 1500))
+        assertTrue(HamlibCatalog.rxOnlySettings(model, 474200L, 1500))
+        assertFalse(HamlibCatalog.rxOnlySettings(model, 14095600L, 0))
+    }
+
     @Test fun liveSessionChecksReadbackModeAndFrequency() {
         val session = HamlibPttSession(model = model)
         session.onSample("14095600 Hz / PKTUSB / 2400 Hz / RF power: 5 W")

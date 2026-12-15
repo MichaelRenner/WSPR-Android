@@ -89,7 +89,7 @@
     <string name="cat_error">USB communication error</string>
     <string name="cat_timeout">No frequency reply. Check port and baud rate.</string>
     <string name="cat_frequency">VFO · %1$,d Hz</string>
-    <string name="cat_connect">Retry CAT connection</string>
+    <string name="cat_connect">Connect CAT</string>
     <string name="cat_disconnect">Disconnect CAT</string>
     <string name="ptt_enable">CAT PTT for WSPR (FTX-1)</string>
     <string name="ptt_unconfirmed">RX not confirmed. Check the FTX-1 TX indicator.</string>
