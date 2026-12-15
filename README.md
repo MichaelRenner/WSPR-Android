@@ -54,6 +54,10 @@ Other radios may be usable through manual audio operation or a compatible Hamlib
 
 Select Menu 980 USB Function > COM+AF/IF Output on the radio. Disable TNC/KISS and unsolicited GPS/APRS serial output for testing. Select single Band B, VFO, USB demodulation, AF (not IF/detect) output and fine tuning; set a WSPR dial manually first. Connect one radio directly to the Android USB host using a data cable. In Settings choose USB CAT and the exact Kenwood model, 9600 baud, and connect. Grant USB permission. Select the radio USB audio input explicitly and grant microphone access. Band B frequency is polled via CR-terminated FO, VM and MD commands; the app verifies ID before any tuning. Explicit band selection preserves the FO record, sets USB and verifies frequency; if rejected, tune manually. RX uploads require VFO/USB confirmation. TX and test tone are disabled for these profiles. No rigctld server is needed. Hardware validation pending, including D75 USB descriptors and audio format.
 
+## Tested connections
+
+See the [hardware test matrix (CAT backend, transceiver, baud rate, status and remarks)](TESTED-CONNECTIONS.md) for reported results and outstanding tests. A listed Hamlib model is not necessarily a tested connection. New hardware test reports are welcome.
+
 ## Installation
 
 The project currently provides development APKs through [GitHub Actions](https://github.com/MichaelRenner/WSPR-Android/actions/workflows/android.yml).

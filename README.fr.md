@@ -54,6 +54,10 @@ D'autres postes peuvent être utilisables en mode audio manuel ou via un serveur
 
 Sur le poste, sélectionner Menu 980 USB Function > COM+AF/IF Output. Désactiver le TNC/KISS et les sorties série GPS/APRS non sollicitées pour les essais. Sélectionner la bande B seule, le VFO, la démodulation USB, la sortie AF (et non IF/detect) et le réglage fin ; régler d'abord manuellement une fréquence WSPR de référence (dial). Connecter directement un seul poste à l'hôte USB Android à l'aide d'un câble de données. Dans Settings, choisir USB CAT, le modèle Kenwood exact et 9600 bauds, puis établir la connexion. Autoriser l'accès USB. Sélectionner explicitement l'entrée audio USB du poste et autoriser l'accès au microphone. La fréquence de la bande B est interrogée par les commandes FO, VM et MD terminées par CR ; l'application vérifie l'ID avant tout changement de fréquence. La sélection explicite d'une bande conserve les données de l'enregistrement FO, sélectionne USB et vérifie la fréquence ; en cas de refus, régler manuellement. L'envoi des rapports RX exige la confirmation du VFO et du mode USB. L'émission et la tonalité de test sont désactivées pour ces profils. Aucun serveur rigctld n'est nécessaire. La validation matérielle reste à effectuer, notamment pour les descripteurs USB et le format audio du D75.
 
+## Connexions testées
+
+La [matrice des essais matériels (CAT backend, Transceiver, Baud rate, Status et Remarks)](TESTED-CONNECTIONS.md) répertorie les essais réalisés et ceux qui restent à effectuer. Un modèle présent dans Hamlib n'est pas nécessairement une connexion testée. Les nouveaux rapports de test sont bienvenus. Le tableau commun est tenu en anglais.
+
 ## Installation
 
 Le projet fournit actuellement des APK de développement via [GitHub Actions](https://github.com/MichaelRenner/WSPR-Android/actions/workflows/android.yml).

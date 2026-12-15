@@ -54,6 +54,10 @@ Weitere Funkgeräte lassen sich möglicherweise im manuellen Audiobetrieb oder �
 
 Am Funkgerät Menu 980 USB Function > COM+AF/IF Output wählen. TNC/KISS sowie unaufgeforderte serielle GPS-/APRS-Ausgaben für den Test deaktivieren. Nur Band B, VFO, USB-Demodulation, AF-Ausgabe (nicht IF/detect) und Feinabstimmung wählen; zunächst eine WSPR-Dial-Frequenz manuell einstellen. Ein Funkgerät direkt über ein Datenkabel an den Android-USB-Host anschliessen. In Settings USB CAT, das genaue Kenwood-Modell und 9600 Baud wählen und verbinden. USB-Zugriff erlauben. Den USB-Audioeingang des Funkgeräts ausdrücklich auswählen und Mikrofonzugriff erlauben. Die Frequenz von Band B wird mit CR-terminierten FO-, VM- und MD-Befehlen abgefragt; vor dem Abstimmen prüft die App die ID. Bei expliziter Bandwahl bleibt der FO-Datensatz erhalten, USB wird eingestellt und die Frequenz geprüft; bei Ablehnung manuell abstimmen. RX-Uploads erfordern die Bestätigung von VFO/USB. TX und Testton sind bei diesen Profilen deaktiviert. Kein rigctld-Server erforderlich. Hardwarevalidierung steht noch aus, einschliesslich USB-Deskriptoren und Audioformat des D75.
 
+## Getestete Verbindungen
+
+Die [Hardware-Testmatrix (CAT backend, Transceiver, Baud rate, Status und Remarks)](TESTED-CONNECTIONS.md) dokumentiert bisherige Praxistests und noch offene Prüfungen. Ein Modell im Hamlib-Katalog gilt nicht automatisch als getestete Verbindung. Weitere Testberichte sind willkommen. Die zentrale Tabelle wird auf Englisch geführt.
+
 ## Installation
 
 Das Projekt stellt derzeit Entwicklungs-APKs über [GitHub Actions](https://github.com/MichaelRenner/WSPR-Android/actions/workflows/android.yml) bereit.
