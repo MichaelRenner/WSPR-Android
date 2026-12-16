@@ -521,10 +521,16 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         OutlinedButton(onClick = onDemo, enabled = !hamlibReading && !hamlibPolling && hamlibLive == null && !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning, modifier = Modifier.fillMaxWidth()) { Text(ui(R.string.demo_enter)) }
                         Text(ui(R.string.demo_description))
                         PrivacyLink(ui)
-                        SplashSetting(ui.language)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(verboseInfo, { verboseInfo = it; languagePrefs.edit().putBoolean("verbose_info", it).apply() })
+                            Spacer(Modifier.width(10.dp))
                             Text(ui(R.string.verbose_info))
+                        }
+                        SplashSetting(ui.language)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(uploader.enabled, { uploader.enable(it) })
+                            Spacer(Modifier.width(10.dp))
+                            Text(ui(R.string.upload_enable))
                         }
                         HorizontalDivider()
                         Text(ui(R.string.wspr_language), style = MaterialTheme.typography.titleLarge)
@@ -536,7 +542,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         HorizontalDivider()
                         Text("CAT", style = MaterialTheme.typography.titleLarge)
 
-                        val modes = listOf("None (Audio / VOX)", "Native USB CAT", "Hamlib USB CAT (experimental)", "rigctld (TCP)")
+                        val modes = listOf("None (Audio / VOX)", "Native USB CAT", "Hamlib USB CAT", "rigctld (TCP)")
                         Text("CAT backend")
                         Choice(modes[if (hamlibMode) 2 else if (cat.none) 0 else if (cat.network) 3 else 1], modes,
                             enabled = !hamlibReading && !hamlibPolling && hamlibLive == null && !audio.active && !cat.tuning && !cat.power.busy && !cat.releaseWarning) {
@@ -550,7 +556,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             cat.transport(listOf("none", "usb", "none", "network")[index])
                         }
                         if (hamlibMode) {
-                            if (!rxOnlySettings) Text("Experimental TX: supported USB profiles only. Confirmed CAT PTT, USB/data mode and RF power required. WSPRnet uploads disabled.")
+                            if (!rxOnlySettings) Text("TX: supported USB profiles only. Confirmed CAT PTT, USB/data mode and RF power required. WSPRnet uploads disabled.")
                             if (!rxOnlySettings && cat.hamlibTx && !cat.hamlibTxReady && !audio.active)
                                 Text("Waiting for Hamlib PTT OFF confirmation.")
                             HamlibCatalogSettings(cat.none && !audio.active,
@@ -619,7 +625,8 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             else if (cat.radio == CatRadio.FT897) listOf(4800, 9600, 38400)
                             else if (cat.radio == CatRadio.TS480) listOf(4800, 9600, 19200, 38400, 57600, 115200)
                             else listOf(4800, 9600, 19200, 38400, 115200)
-                        Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { catManuallyDisconnected = false; cat.select(cat.radio, it.substringBefore(" ").toInt()) }
+                        Text("Baud rate")
+                         Choice("${cat.baud} Bd", rates.map { "$it Bd" }, enabled = !audio.active) { catManuallyDisconnected = false; cat.select(cat.radio, it.substringBefore(" ").toInt()) }
                         }
                         Text(ui(cat.status))
                          if (cat.active) Button(onClick = {
@@ -679,10 +686,6 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                          }
                         Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
                         Text(ui(R.string.wspr_saved))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(uploader.enabled, { uploader.enable(it) })
-                            Text(ui(R.string.upload_enable))
-                        }
                         Text(ui(R.string.upload_hint))
                         if (verboseInfo) Text(ui(R.string.upload_hint_verbose))
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
@@ -825,7 +828,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     val manufacturers = remember(models) { models.map { manufacturerName(it.manufacturer) }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER) }
     var selected by remember { mutableStateOf(models.firstOrNull { it.id == prefs.getInt("model", -1) } ?: models.first()) }
     androidx.compose.runtime.SideEffect { onModelSelected(selected) }
-    if (verboseInfo) Text("Hamlib 4.6.2 – ${models.size} models / ${manufacturers.size} manufacturers")
+    if (verboseInfo) Text("Hamlib 4.7.2 – ${models.size} models / ${manufacturers.size} manufacturers")
     Text("Manufacturer")
     HamlibChoice(manufacturerName(selected.manufacturer), manufacturers, enabled = !reading) { manufacturer ->
         selected = models.first { manufacturerName(it.manufacturer) == manufacturer }
@@ -878,7 +881,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         Text(readback)
     }
     if (HamlibCatalog.supportsUsbRead(selected)) {
-        Text("Experimental ${selected.name} USB readback")
+        Text("${selected.name} USB CAT")
         if (HamlibCatalog.isX6100(selected)) Text("USB port: SERIAL-B (port 2)")
         val icomDevices = icomUsbDevices
         if (HamlibCatalog.isIcomUsb(selected)) {
@@ -892,7 +895,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         if (selected.id == 1035) Text("CAT serial: 8N2; set the same baud rate on the radio.")
         val usbChoiceReady = !HamlibCatalog.isIcomUsb(selected) ||
             (if (selectedUsbName == null) icomDevices.size == 1 else icomDevices.any { it.deviceName == selectedUsbName })
-        if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.6.2 specifies 9600 Bd.")
+        if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.7.2 specifies 9600 Bd.")
         val resultLine = readback.lineSequence().firstOrNull().orEmpty()
         Text(when {
             live && Regex("^[1-9][0-9]* Hz /").containsMatchIn(liveReadback) -> "Status: Connected"
@@ -956,5 +959,5 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
             }
         }
     }
-    Text(if (HamlibCatalog.supportsPtt(selected)) "Experimental WSPR TX via confirmed Hamlib CAT PTT." else "Hamlib RX only for this model.")
+    Text(if (HamlibCatalog.supportsPtt(selected)) "WSPR TX via confirmed Hamlib CAT PTT." else "Hamlib RX only for this model.")
 }

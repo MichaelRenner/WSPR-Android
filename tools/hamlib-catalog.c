@@ -86,7 +86,10 @@ static int icom_data_model(int model) {
 }
 /* Explicit RX tuning; PTT commands use the same session below. */
 static void tune_thd74(RIG *rig, jlong target, char *out, size_t size) {
-    if (strcmp(rig->caps->model_name, "TH-D74") != 0 || target < 100000 || target > 54000000 - 1500) {
+    int rx_target = (target >= 100000 && target <= 54000000 - 1500) ||
+        (target >= 144000000 && target <= 146000000 - 1500) ||
+        (target >= 430000000 && target <= 440000000 - 1500);
+    if (strcmp(rig->caps->model_name, "TH-D74") != 0 || !rx_target) {
         snprintf(out, size, "Tune failed: unsupported RX target"); return;
     }
     vfo_t vfo = RIG_VFO_NONE;

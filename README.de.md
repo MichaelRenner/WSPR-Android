@@ -4,7 +4,10 @@
 
 **Weak Signal Propagation Reporter auf dem Android-Smartphone oder Tablet.**
 
-Aktuelle Entwicklungsversion: **0.2.23**. Android 10 oder neuer.
+Aktuelle Entwicklungsversion: **0.2.24**. Android 10 oder neuer.
+
+**0.2.24 Beta:** Bei Neuinstallation ist CAT zunächst None. TH-D74 über Hamlib empfängt jetzt auch auf 2 m (144,489 MHz) und 70 cm (432,300 MHz), Band B, USB und ausreichend feine Abstimmschritte wählen. TH-D75: Native USB CAT (nur RX); Hamlib 4.7.2 enthält kein TH-D75-Modell. IC-7610 (Hamlib 3078): RX/TX-CAT, USB DATA, PTT-Bestätigung und HF-Leistungssteuerung mit Rückmeldung; CI-V Port A, passende Baudrate (Standard 115200), USB-Audio und deaktivierten Split wählen. Der Hardwaretest am IC-7610 steht aus. WSPRnet-Uploads über eingebettetes Hamlib bleiben deaktiviert.
+
 
 WSPR für Android wird von **DD0UL Digital Radio Labs** entwickelt und macht ein Android-Gerät zur digitalen Signalverarbeitungs- und Steuereinheit einer Amateurfunk-WSPR-Station. WSPR-Signale erzeugen, empfangene Aussendungen dekodieren, Ausbreitungsbedingungen beobachten und kompatible Transceiver steuern – ohne separaten Desktop-Computer.
 
@@ -258,6 +261,6 @@ GPL-3.0-only.
 
 Das eingebettete Hamlib-USB-Backend leitet die verfügbaren WSPR-Dialfrequenzen aus den RX-Frequenzbereichen und den unterstützten Betriebsarten USB/PKTUSB des gewählten Modells ab (einschliesslich LF/MF und VHF/UHF, soweit vom implementierten Profil unterstützt). Die Auswahl erscheint nach dem Verbinden in Settings und RX. Bänder ohne passenden TX-Bereich oder TX-freigegebenes Profil werden als **Nur RX** gekennzeichnet. WSPR-TX wird gesperrt, wenn zurückgelesene Frequenz, Betriebsart und Audiooffset nicht zum TX-Bereich passen. Fehlende Bereichsdaten werden konservativ behandelt. Verwendet wird die erste belegte RX-Bereichsliste mit der zugehörigen TX-Liste; diese beschreibt die Hamlib-Standardvariante und keine lokale Sendeberechtigung oder geprüfte Hardwarefunktion. Die bisherigen experimentellen USB/PTT-Freigaben und die Band-B-Abstimmgrenzen des TH-D74 bleiben bestehen. Regionale Bandgrenzen und die Gerätekonfiguration sind vom Anwender zu prüfen. Native USB CAT und externes rigctld behalten ihre bisherige Bandwahl. Bei **None (Audio / VOX)** stehen weiterhin alle manuellen WSPR-Bänder zur Verfügung; vor WSPRnet-Uploads die tatsächliche USB-Dialfrequenz auswählen. Uploads über das experimentelle eingebettete Hamlib bleiben deaktiviert.
 
-Für den TH-D74 ergänzt die App den fehlenden HF-Empfangsbereich von Hamlib 4.6.2 für Band B (100 kHz–54 MHz, nur RX). Bei RX-only-Profilen und gewählten RX-only-Hamlib-WSPR-Bändern werden TX-Einstellungen ausgeblendet. Native CAT bietet Connect/Disconnect und einen Verbindungsstatus.
+Für den TH-D74 ergänzt die App den fehlenden HF-Empfangsbereich von Hamlib 4.7.2 für Band B (100 kHz–54 MHz sowie 2 m und 70 cm, nur RX). Bei RX-only-Profilen und gewählten RX-only-Hamlib-WSPR-Bändern werden TX-Einstellungen ausgeblendet. Native CAT bietet Connect/Disconnect und einen Verbindungsstatus.
 
 Hamlib dient ausschliesslich der CAT-Steuerung von Funkgeräten. Antennenrotoren und externe Antennentuner werden nicht gesteuert. Die eigenständige Funktion des eingebauten Tuners bleibt unberührt. Die native Kompilierung und USB-Anbindung sind noch in Entwicklung; die bisherigen CAT-Treiber bleiben verfügbar.

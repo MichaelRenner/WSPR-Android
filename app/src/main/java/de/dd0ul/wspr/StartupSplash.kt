@@ -67,7 +67,8 @@ import kotlinx.coroutines.delay
         else -> "Show splash screen at startup"
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
         Switch(checked = enabled, onCheckedChange = { enabled = it; prefs.edit().putBoolean("enabled", it).apply() })
+        Spacer(Modifier.width(10.dp))
+        Text(label, Modifier.weight(1f))
     }
 }

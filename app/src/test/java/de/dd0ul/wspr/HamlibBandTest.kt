@@ -31,19 +31,38 @@ class HamlibBandTest {
         assertFalse(HamlibCatalog.txAllowed(handheld, 14095600L, 2, 1500))
     }
 
-    @Test fun thd74HfRxOverrideNeverEnablesTx() {
+    @Test fun thd74BandBRxOverrideNeverEnablesTx() {
         val handheld = HamlibCatalog.Model(1, "Kenwood", "TH-D74",
             HamlibCatalog.parseRanges("118000000,174000000,1;320000000,524000000,1;"))
         val bands = HamlibCatalog.bands(handheld)
         assertTrue(bands.any { it.band == "20 m" })
         assertTrue(bands.any { it.band == "630 m" })
         assertTrue(bands.any { it.band == "6 m" })
-        assertFalse(bands.any { it.band == "2 m" })
-        assertFalse(bands.any { it.band == "70 cm" })
+        assertTrue(bands.any { it.band == "2 m" && it.hz == 144489000L })
+        assertTrue(bands.any { it.band == "70 cm" && it.hz == 432300000L })
+        assertNull(HamlibCatalog.tuneMode(handheld, Dial("gap", 100000000L)))
+        assertNull(HamlibCatalog.tuneMode(handheld, Dial("edge", 146000000L)))
+        assertNull(HamlibCatalog.tuneMode(handheld, Dial("edge", 440000000L)))
+        assertFalse(HamlibCatalog.txAllowed(handheld, 144489000L, HamlibCatalog.USB, 1500))
+        assertFalse(HamlibCatalog.txAllowed(handheld, 432300000L, HamlibCatalog.USB, 1500))
         assertNull(HamlibCatalog.tuneMode(handheld, Dial("edge", 54000000L)))
         assertTrue(bands.all { HamlibCatalog.bandLabel(handheld, it, 1500, "RX only").endsWith("RX only") })
         assertFalse(HamlibCatalog.txAllowed(handheld, 14095600L, HamlibCatalog.USB, 1500))
         assertTrue(HamlibCatalog.rxOnlySettings(handheld, null, 1500))
+    }
+
+    @Test fun ic7610DataModeAndPowerSessionAreTxEligible() {
+        val ranges = HamlibCatalog.parseRanges("1800000,2000000,3;7000000,7200000,3;14000000,14350000,3;")
+        val ic7610 = HamlibCatalog.Model(3078, "Icom", "IC-7610", ranges, ranges)
+        val dial = Dial.all.first { it.band == "20 m" }
+        assertEquals(HamlibCatalog.PKTUSB, HamlibCatalog.tuneMode(ic7610, dial))
+        assertTrue(HamlibCatalog.txAllowed(ic7610, dial.hz, HamlibCatalog.PKTUSB, 1500))
+        assertFalse(HamlibCatalog.txAllowed(ic7610, 144489000L, HamlibCatalog.PKTUSB, 1500))
+        val session = HamlibPttSession(model = ic7610)
+        session.onSample("14095600 Hz / PKTUSB / 2400 Hz / RF power: 5 W")
+        assertTrue(session.bandAllowsTx(1500))
+        session.disconnected()
+        assertFalse(session.bandAllowsTx(1500))
     }
 
     @Test fun rxOnlySettingsFollowModelAndKnownBand() {

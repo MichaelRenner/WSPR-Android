@@ -20,11 +20,11 @@ internal object HamlibCatalog {
     }
     fun tuneMode(model: Model, dial: Dial): Int? {
         if (!supportsTune(model)) return null
-        // Hamlib 4.6.2 omits the Band B HF receiver; keep the existing RX-only tuning limits.
-        if (isThd74(model)) return if (dial.hz in 100000L..53998500L) USB else null
+        // Hamlib omits Band B HF RX; also permit the two VHF/UHF WSPR bands.
+        if (isThd74(model)) return if (dial.hz in 100000L..53998500L ||
+            dial.hz in 144000000L..145998500L || dial.hz in 430000000L..439998500L) USB else null
         if (dial.hz !in 100000L..500000000L) return null
         val modes = when {
-            isThd74(model) -> listOf(USB)
             isIcomUsb(model) || isX6100(model) -> listOf(PKTUSB, USB)
             else -> listOf(USB, PKTUSB)
         }

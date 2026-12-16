@@ -42,7 +42,14 @@ internal class CatController(context: Context) {
     }
 
     var network by mutableStateOf(prefs.getBoolean("network", false)); private set
-    var none by mutableStateOf(prefs.getBoolean("none", false)); private set
+    // Preserve explicitly selected transports and legacy installations with saved station/USB settings.
+    private val defaultNone = !prefs.getBoolean("network", false) &&
+        !context.getSharedPreferences("station", Context.MODE_PRIVATE).contains("call") &&
+        !context.getSharedPreferences("usb_cat", Context.MODE_PRIVATE).contains("radio")
+    var none by mutableStateOf(prefs.getBoolean("none", defaultNone)); private set
+    init {
+        if (!prefs.contains("none")) prefs.edit().putBoolean("none", none).apply()
+    }
     var powerSync by mutableStateOf(prefs.getBoolean("power_sync", false) && !none); private set
     val power get() = if (network) net.power else usb.power
     val powerSupported get() = !none && !rxOnly && (network || radio == CatRadio.FTX1 || radio == CatRadio.TS480)
