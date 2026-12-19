@@ -64,11 +64,13 @@ class RxController(context: Context) {
                     handler.post {
                         if (decodeGeneration == token) {
                             learnCalls(found)
-                            onDecoded?.invoke(metadata, found)
-                            // Also resolve earlier unknown spots (or mark a newly discovered collision).
+                            // Publish local results irrespective of upload configuration or errors.
                             spots = (found + spots).take(100).map(::resolveCall)
                             lastDecodedSlot = slot; lastDecodedCount = found.size
                             decoding = false
+                            runCatching { onDecoded?.invoke(metadata, found) }.onFailure {
+                                android.util.Log.w("WsprRx", "Upload enqueue failed", it)
+                            }
                         }
                     }
                 } catch (e: Exception) {

@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val modePrefs = getSharedPreferences("wspr_mode", Context.MODE_PRIVATE)
         val newInstall = !getSharedPreferences("station", Context.MODE_PRIVATE).contains("call")
@@ -119,6 +120,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
         hamlibTuneStatus.value = "Tuning…"
         hamlibTuneTarget.set(dial.hz)
     }
+    var hamlibPowerSelected by remember(hamlibLive) { mutableStateOf(false) }
     val hamlibReadback by hamlibResult.collectAsState()
     val hamlibLine = hamlibReadback.lineSequence().firstOrNull().orEmpty()
     val hamlibHz = if (hamlibMode && foreground && hamlibLive != null && !hamlibTuning) Regex("^([1-9][0-9]*) Hz /").find(hamlibLine)?.groupValues?.get(1)?.toLongOrNull() else null
@@ -128,8 +130,8 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val rxOnlySettings = if (hamlibMode)
         HamlibCatalog.rxOnlySettings(hamlibLive?.model ?: selectedHamlibModel, hamlibHz, s.frequency.toIntOrNull() ?: 1500)
         else cat.rxOnly
-    LaunchedEffect(hamlibPowerMw) {
-        hamlibPowerMw?.let {
+    LaunchedEffect(hamlibPowerMw, hamlibPowerSelected, audio.active) {
+        if (!hamlibPowerSelected && !audio.active) hamlibPowerMw?.let {
             val best = RfPower.bestMatch(it)
             if (best != s.power) update(s.copy(power = best))
         }
@@ -219,11 +221,11 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val manualMode = cat.none && !hamlibMode
     val manualDial = Dial.manual.firstOrNull { it.hz == manualDialHz }
     val rxMetadata = when {
-        hamlibMode -> hamlibHz?.let { RxMetadata(s.call, s.grid, it, uploadAllowed = false) }
+        hamlibMode -> hamlibHz?.let { RxMetadata.hamlib(s.call, s.grid, hamlibLine) }
         manualMode -> RxMetadata.manual(s.call, s.grid, manualDialHz)
         else -> cat.rxDialFrequency?.let { RxMetadata(s.call, s.grid, it) }
     }
-    LaunchedEffect(rxMetadata, uploader.enabled) { rx.stop() }
+    LaunchedEffect(rxMetadata) { rx.stop() }
     val languageCodes = listOf("system", "de", "en", "fr")
     var language by remember { mutableStateOf(languagePrefs.getString("language", "system")?.takeIf { it in languageCodes } ?: "system") }
     val ui = remember(context, language, systemLanguage) {
@@ -258,7 +260,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
             }
         }
     }
-    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, hamlibTuning, s.input, s.frequency, rxMetadata, uploader.enabled) {
+    LaunchedEffect(foreground, micGranted, audio.playing, cat.tuning, hamlibTuning, s.input, s.frequency, rxMetadata) {
         if (foreground && micGranted && !audio.playing && !cat.tuning && !hamlibTuning) {
             while (true) {
                 if (!rx.active && !audio.playing && !cat.tuning) rx.start(s.input, s.frequency.toIntOrNull() ?: 1500, audio, rxMetadata)
@@ -275,13 +277,14 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val navScope = rememberCoroutineScope()
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) { while(true) { now = Instant.now(); delay(200) } }
+    LaunchedEffect(foreground) { if (foreground) while (true) { audio.refreshMediaVolume(); delay(1000) } }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC) }
     val scheduledTx = audio.nextTxSlot?.let(Instant::ofEpochMilli)
     val nextPossibleTx = Instant.ofEpochMilli(WsprAudio.nextSlot(now.toEpochMilli() + audio.txLeadMs + 500L))
     val txCountdown = scheduledTx ?: nextPossibleTx
     val txSeconds = ((txCountdown.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(0L) + 999L) / 1000L
                     val encoded = remember(s) { s.messages().distinct().map { message -> runCatching { WsprEncoder.encode(message).joinToString("") } } }
-    val waitingForFirstTx = audio.active && !audio.playing && audio.completed == 0
+    val waitingForFirstTx = audio.active && !audio.playing && audio.completed == 0 && !audio.tuningTone
     var txWaitStart by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(waitingForFirstTx) {
         txWaitStart = if (waitingForFirstTx) System.currentTimeMillis() else null
@@ -294,7 +297,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
         Surface(tonalElevation = 3.dp) {
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (audio.playing) {
-                    LinearProgressIndicator(progress = { (Math.floorMod(now.toEpochMilli(), 120000L) / 120000f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE53935))
+                    LinearProgressIndicator(progress = { if (audio.tuningTone) audio.progress else (Math.floorMod(now.toEpochMilli(), 120000L) / 120000f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Color(0xFFE53935))
                 }
                 if (tab == 0 && waitingForFirstTx) {
                     // Show the wait for the actual scheduled TX slot, not the RX capture slot.
@@ -328,6 +331,11 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     }, bottomBar = { Column {
         if (tab == 0) { Surface(tonalElevation = 3.dp) { Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(modifier = Modifier.weight(1f), onClick = { audio.arm(s) }, enabled = (!hamlibMode || (hamlibLive?.model?.let(HamlibCatalog::supportsPtt) == true && cat.hamlibTxReady && cat.hamlibBandAllowsTx(s.frequency.toIntOrNull() ?: 0) && !hamlibTuning)) && !cat.rxOnly && !audio.active && !cat.tuning && !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) && s.errors().isEmpty() && encoded.isNotEmpty() && encoded.all { it.isSuccess }) { Text(ui(R.string.wspr_start_tx)) }; OutlinedButton(modifier = Modifier.weight(1f), onClick = { audio.stop() }, enabled = audio.active) { Text(ui(R.string.wspr_stop)) } }
+                    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.tune(s) },
+                        enabled = foreground && !rxOnlySettings && !audio.active && !cat.tuning && !hamlibTuning &&
+                            !cat.tuneFailed && !cat.releaseWarning && cat.powerReady(s.power) &&
+                            (!hamlibMode || (cat.hamlibTxReady && cat.hamlibBandAllowsTx(s.frequency.toIntOrNull() ?: 0))) &&
+                            (s.frequency.toIntOrNull() ?: 0) in 200..3000) { Text(ui(R.string.tune_audio)) }
                     Text(ui.status(audio.status))
                     Text(ui(R.string.wspr_completed, audio.completed.toString(), audio.skipped.toString()))
 
@@ -372,6 +380,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                 Text(fmt.format(now), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                 when {
                     scheduledTx != null -> Text(ui(R.string.wspr_next_tx, fmt.format(scheduledTx), txSeconds.toString()))
+                    audio.tuningTone -> Text(ui(R.string.tune_audio))
                     audio.playing -> Text(ui(R.string.wspr_transmitting))
                     audio.active -> Text(ui(R.string.wspr_tx_preparing))
                     else -> Text(ui(R.string.wspr_possible_tx, fmt.format(nextPossibleTx), txSeconds.toString()))
@@ -433,6 +442,8 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         OutlinedTextField(s.frequency, { update(s.copy(frequency = it.filter(Char::isDigit).take(4))) }, label = { Text(ui(R.string.wspr_frequency)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text(ui(R.string.wspr_audio_level, s.level))
                         Slider(s.level.toFloat(), { update(s.copy(level = it.toInt())) }, valueRange = 0f..100f)
+                        Text(ui(R.string.android_media_volume, audio.mediaVolumePercent), style = MaterialTheme.typography.bodySmall)
+                        Text(ui(R.string.android_media_volume_control), style = MaterialTheme.typography.bodySmall)
                         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(ui(R.string.wspr_preview)); s.messages().distinct().forEach { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }; s.errors().forEach { Text(ui.status(it), color = MaterialTheme.colorScheme.error) } } }
                         if(s.type == MessageType.TYPE3) Text(ui(R.string.wspr_hash_hint))
                         Text(ui(R.string.wspr_tx_hint))
@@ -556,7 +567,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             cat.transport(listOf("none", "usb", "none", "network")[index])
                         }
                         if (hamlibMode) {
-                            if (!rxOnlySettings) Text("TX: supported USB profiles only. Confirmed CAT PTT, USB/data mode and RF power required. WSPRnet uploads disabled.")
+                            if (!rxOnlySettings) Text("TX: supported USB profiles only. Confirmed CAT PTT, USB/data mode and RF power required.")
                             if (!rxOnlySettings && cat.hamlibTx && !cat.hamlibTxReady && !audio.active)
                                 Text("Waiting for Hamlib PTT OFF confirmation.")
                             HamlibCatalogSettings(cat.none && !audio.active,
@@ -660,14 +671,23 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         }
                         if (!rxOnlySettings) {
                          Text(ui(R.string.wspr_power))
-                        val powerLabels = Station.powers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
-                        Choice(powerLabels.getOrElse(Station.powers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels,
-                            enabled = if (hamlibMode) hamlibLive?.model?.let(HamlibCatalog::supportsPtt) == true && hamlibHz != null && !hamlibTuning && !audio.active && !cat.releaseWarning else !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
-                            val dbm = Station.powers[powerLabels.indexOf(it)]
+                        val availablePowers = if (hamlibMode) Station.powers.filter { it <= 50 } else Station.powers
+                        val powerLabels = availablePowers.map { p -> "$p dBm · ${String.format(Locale.US, "%.3g", 10.0.pow(if(p<30) p/10.0 else (p-30)/10.0))} ${if(p<30) "mW" else "W"}" }
+                        Choice(powerLabels.getOrElse(availablePowers.indexOf(s.power)) { ui(R.string.wspr_invalid_power) }, powerLabels,
+                            enabled = if (hamlibMode) hamlibLive?.model?.let(HamlibCatalog::supportsPtt) == true && hamlibHz != null && cat.hamlibTxReady && !hamlibTuning && !audio.active && !cat.releaseWarning else !audio.active && !cat.tuning && (!cat.powerSync || (cat.active && !cat.power.busy && cat.power.reading?.dial == cat.frequency))) {
+                            val dbm = availablePowers[powerLabels.indexOf(it)]
                             if (hamlibMode) {
+                                // A hardware readback may disagree, but must not overwrite an explicit choice.
+                                hamlibPowerSelected = true
+                                update(s.copy(power = dbm))
                                 hamlibTuneStatus.value = "Tuning…"
                                 hamlibTuneTarget.set(-RfPower.milliwatts(dbm).toLong())
                             } else if (cat.powerSync) cat.setPower(dbm) else update(s.copy(power = dbm))
+                        }
+                        if (hamlibMode && hamlibPowerMw != null) {
+                            Text(ui(R.string.rf_power_readback, hamlibPowerMw / 1000.0))
+                            if (!hamlibTuning && !cat.powerReady(s.power))
+                                Text(ui(R.string.hamlib_power_mismatch), color = MaterialTheme.colorScheme.error)
                         }
                         if (cat.powerSync) {
                             val reading = cat.power.reading
@@ -687,7 +707,10 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         Text(ui(R.string.wspr_input_rx)); DeviceChoice(s.input, audio.inputs, audio, ui) { update(s.copy(input = it)) }
                         Text(ui(R.string.wspr_saved))
                         Text(ui(R.string.upload_hint))
-                        if (verboseInfo) Text(ui(R.string.upload_hint_verbose))
+                        if (verboseInfo) {
+                            Text(ui(R.string.upload_hint_verbose))
+                            if (uploader.lastResult.isNotBlank()) Text(uploader.lastResult)
+                        }
                         Text(ui(R.string.upload_status, uploader.pending, uploader.uploaded, uploader.failed, uploader.skipped))
 
                     }

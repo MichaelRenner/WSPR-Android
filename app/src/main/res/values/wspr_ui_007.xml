@@ -132,4 +132,8 @@
     <string name="station_grid">Grid locator (4 or 6 characters)</string>
     <string name="hamlib_rx_only">RX only</string>
     <string name="hamlib_no_bands">No compatible WSPR bands in the Hamlib profile.</string>
+    <string name="tune_audio">Tune (max. 30 s)</string>
+    <string name="android_media_volume">Android media volume: %1$d%%</string>
+    <string name="android_media_volume_control">Adjust with the phone’s volume keys.</string>
+    <string name="hamlib_power_mismatch">RF power readback differs from requested WSPR power. TX disabled until confirmed.</string>
 </resources>

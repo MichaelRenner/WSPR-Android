@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.25
+- Enable opt-in WSPRnet uploads for confirmed Hamlib USB/data USB readback on known WSPR dials; toggling reports no longer restarts local RX. Show upload acknowledgement or error in Verbose Info. No synthetic reports sent.
+- Preserve explicit Hamlib power selection, show actual readback and inhibit TX when it disagrees. Restrict choices to the existing Hamlib command limit of 100 W.
+- Add a 30-second Tune button on TX using the same physical audio route, RF power and confirmed CAT PTT safeguards; retain audio-only/VOX operation. Show Android media volume and route hardware volume keys to media without forcing a volume change.
+- Add upload metadata regression tests. IC-7610 hardware verification pending.
+
 ## 0.2.23
 - Restore TH-D74 Hamlib HF WSPR RX band selection with a Band B RX-only override for incomplete Hamlib 4.6.2 ranges; retain the existing 100 kHz–54 MHz limit, tuning-step and USB readback checks, and TX lockout.
 - Show CAT status and Connect/Disconnect for native USB and network CAT. Respect manual disconnect until reconnect or configuration change.

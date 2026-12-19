@@ -20,6 +20,14 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     var inputs by mutableStateOf(emptyList<AudioDeviceInfo>()); private set
     var active by mutableStateOf(false); private set
     var playing by mutableStateOf(false); private set
+    var tuningTone by mutableStateOf(false); private set
+    var mediaVolumePercent by mutableStateOf(0); private set
+    fun refreshMediaVolume() {
+        mediaVolumePercent = runCatching {
+            val max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            100 * manager.getStreamVolume(AudioManager.STREAM_MUSIC) / max
+        }.getOrDefault(0)
+    }
     var status by mutableStateOf("Idle"); private set
     private var track: AudioTrack? = null
     private var expected: Int? = null
@@ -131,7 +139,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             refresh()
         }
     }
-    init { refresh(); manager.registerAudioDeviceCallback(callback, handler) }
+    init { refresh(); refreshMediaVolume(); manager.registerAudioDeviceCallback(callback, handler) }
     fun refresh() {
         outputs = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
         inputs = manager.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
@@ -153,14 +161,35 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         if (savedKey.isEmpty()) return "Android default"
         return devices.singleOrNull { key(it) == savedKey }?.let { label(it) } ?: "Saved device unavailable / ambiguous"
     }
+    // Developer audio-only test, intentionally does not key the rig.
     fun start(frequency: Int, percent: Int, output: String) {
-        if (cat.rxOnly || cat.powerSync) return
+        if (cat.rxOnly || cat.powerSync || cat.hamlibTx || active) return
+        startTone(frequency, percent, output, null)
+    }
+
+    /** Operator-initiated Tune uses the same USB routing and CAT/PTT safeguards as WSPR. */
+    fun tune(station: Station) {
+        if (active || cat.rxOnly || cat.tuning || cat.tuneFailed || cat.releaseWarning || !cat.powerReady(station.power)) return
+        val frequency = station.frequency.toIntOrNull() ?: return
+        if (cat.hamlibTx && (!cat.hamlibTxReady || !cat.hamlibBandAllowsTx(frequency))) return
+        if (cat.pttEnabled && (!cat.active || cat.frequency == null)) return
+        if (!cat.none && !cat.network && cat.radio == CatRadio.X6100 && !cat.pttEnabled) return
+        startTone(frequency, station.level, station.output, station)
+    }
+
+    private fun startTone(frequency: Int, percent: Int, output: String, station: Station?) {
         stop()
         if (frequency !in 200..3000) { status = "Frequency must be 200–3000 Hz"; return }
         refresh()
         val device = if (output.isEmpty()) null else outputs.singleOrNull { key(it) == output }
         if (output.isNotEmpty() && device == null) { status = "Selected output unavailable / ambiguous"; return }
         try {
+            if (station != null && (cat.hamlibTx || (!cat.none && !cat.network && cat.radio == CatRadio.X6100)))
+                check(device != null && device.type in setOf(AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY)) { "Select transceiver USB audio output in Settings" }
+            tuningTone = station != null
+            session = station
+            usePtt = tuningTone && cat.pttEnabled
+            preRollMs = txLeadMs
             val rate = 48000
             val samples = ShortArray(rate) { (sin(2 * PI * frequency * it / rate) * 32767).toInt().toShort() }
             val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
@@ -181,8 +210,11 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     private fun checkRoute() {
         val t = track ?: return
         if (armed) return
-        if (wspr && cat.hamlibTx && !cat.hamlibBandAllowsTx(session?.frequency?.toIntOrNull() ?: 0)) { stop("Hamlib TX frequency not supported"); return }
-        if (wspr && session?.let { !cat.powerReady(it.power) } == true) { stop("RF power unconfirmed"); return }
+        if (tuningTone && SystemClock.elapsedRealtime() - started >= 30000) {
+            stop("Tune finished (30 s)"); return
+        }
+        if ((wspr || tuningTone) && cat.hamlibTx && !cat.hamlibBandAllowsTx(session?.frequency?.toIntOrNull() ?: 0)) { stop("Hamlib TX frequency not supported"); return }
+        if ((wspr || tuningTone) && session?.let { !cat.powerReady(it.power) } == true) { stop("RF power unconfirmed"); return }
         try {
             val d = t.routedDevice
             if (d == null) {
@@ -195,29 +227,33 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             if (confirmed == null) {
                 if (wspr && (t.playbackHeadPosition >= preRollFrames || SystemClock.elapsedRealtime() - started > preRollMs - 250)) { stop("Audio route confirmed too late; arm again"); return }
                 confirmed = d.id
-                if (wspr && usePtt) pttToken = cat.requestPtt()
+                if ((wspr || tuningTone) && usePtt) pttToken = cat.requestPtt()
             }
-            if (wspr && usePtt) {
+            if ((wspr || tuningTone) && usePtt) {
                 if (!cat.active) { stop("CAT disconnected"); return }
+                val tooLate = SystemClock.elapsedRealtime() - started > preRollMs - 150 ||
+                    (wspr && t.playbackHeadPosition >= preRollFrames)
                 if (pttToken?.let(cat::isKeyed) != true) {
-                    if (audible || t.playbackHeadPosition >= preRollFrames ||
-                        SystemClock.elapsedRealtime() - started > preRollMs - 150) stop("CAT PTT unconfirmed")
+                    if (audible || tooLate) stop("CAT PTT unconfirmed")
                     return
                 }
-                if (!audible && (SystemClock.elapsedRealtime() - started > preRollMs - 150 ||
-                    t.playbackHeadPosition >= preRollFrames)) { stop("CAT PTT too late"); return }
+                if (!audible && tooLate) { stop("CAT PTT too late"); return }
             }
             if (!audible) {
                 check(t.setVolume(level) == AudioTrack.SUCCESS) { "Cannot set audio level" }
                 audible = true
-                status = "${if (wspr) "WSPR TX" else "Test tone"} → ${label(d)}"
+                status = "${if (wspr) "WSPR TX" else if (tuningTone) "Tune" else "Test tone"} → ${label(d)}"
             }
             if (wspr) {
                 val frames = t.playbackHeadPosition
                 progress = ((frames - preRollFrames).toFloat() / WsprAudio.TOTAL).coerceIn(0f, 1f)
                 if (frames >= WsprAudio.TOTAL + preRollFrames) finishTransmission()
                 else if (SystemClock.elapsedRealtime() - started > 113000 + preRollMs) stop("WSPR playback timeout")
-            } else if (SystemClock.elapsedRealtime() - started >= 30000) stop("Test tone finished (30 s)")
+            } else {
+                val elapsed = SystemClock.elapsedRealtime() - started
+                if (tuningTone) progress = (elapsed / 30000f).coerceIn(0f, 1f)
+                if (elapsed >= 30000) stop(if (tuningTone) "Tune finished (30 s)" else "Test tone finished (30 s)")
+            }
         } catch (e: Exception) { stop("Audio error: ${e.message}") }
     }
     private fun finishTransmission() {
@@ -234,7 +270,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     }
     private fun releaseTrack() {
         if (pttToken != null) {
-            if (cat.hamlibTx) runCatching { track?.setVolume(0f) }
+            runCatching { track?.setVolume(0f) }
             cat.releasePtt()
         }
         playing = false
@@ -242,7 +278,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         audible = false
         handler.removeCallbacks(poll)
         scheduled?.let { handler.removeCallbacks(it) }; scheduled = null
-        generation++; armed = false; wspr = false; progress = 0f; nextTxSlot = null
+        generation++; armed = false; wspr = false; tuningTone = false; progress = 0f; nextTxSlot = null
         val t = track; track = null; active = false; expected = null; confirmed = null
         if (t != null) {
             runCatching { t.setVolume(0f) }; runCatching { t.removeOnRoutingChangedListener(listener) }

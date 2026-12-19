@@ -11,6 +11,16 @@ data class RxMetadata(val call: String, val grid: String, val dialHz: Long, val 
         // Only an explicitly selected WSPR dial is accepted in manual operation.
         internal fun manual(call: String, grid: String, dialHz: Long?): RxMetadata? =
             Dial.manual.firstOrNull { it.hz == dialHz }?.let { RxMetadata(call, grid, it.hz) }
+
+        // Accept only a successful live Hamlib readback in USB/data USB on a known WSPR dial.
+        // Keep the dial for local display even when the report cannot be verified.
+        internal fun hamlib(call: String, grid: String, sample: String): RxMetadata? {
+            val line = sample.lineSequence().firstOrNull().orEmpty()
+            val hz = Regex("^([1-9][0-9]*) Hz /").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: return null
+            val mode = Regex(" Hz / ([A-Z]+) /").find(line)?.groupValues?.get(1)
+            return RxMetadata(call, grid, hz,
+                uploadAllowed = mode in listOf("USB", "PKTUSB") && Dial.manual.any { it.hz == hz })
+        }
     }
 }
 
@@ -33,7 +43,7 @@ internal object SpotUpload {
             "rqrg" to decimal((receiver.dialHz + 1500) / 1e6, 6), "date" to date.format(utc), "time" to time.format(utc),
             "sig" to spot.snrDb!!.toInt().toString(), "dt" to decimal(spot.dt, 1), "drift" to spot.drift.toString(),
             "tqrg" to decimal((receiver.dialHz + spot.hz) / 1e6, 6), "tcall" to call,
-            "tgrid" to spot.grid.uppercase(Locale.ROOT), "dbm" to spot.dbm.toString(), "version" to "WSPR-Android 0.1.2", "mode" to "2")
+            "tgrid" to spot.grid.uppercase(Locale.ROOT), "dbm" to spot.dbm.toString(), "version" to "WSPR-Android 0.2.25", "mode" to "2")
     }
     fun encode(fields: Map<String, String>) = fields.entries.joinToString("&") {
         URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")

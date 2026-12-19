@@ -20,6 +20,19 @@ class SpotUploadTest {
         assertTrue(runCatching { SpotUpload.fields(manual.copy(uploadAllowed = false), spot) }.isFailure)
         assertEquals(14095600L, requireNotNull(RxMetadata.manual("DD0UL", "JN58td", 14095600L)).dialHz)
     }
+    @Test fun hamlibUploadRequiresVerifiedUsbDial() {
+        for (mode in listOf("USB", "PKTUSB")) {
+            val metadata = requireNotNull(RxMetadata.hamlib("DD0UL", "JN58td", "7038600 Hz / $mode / 2400 Hz / RF power: 5 W"))
+            assertTrue(metadata.uploadAllowed)
+            assertEquals("7.040101", SpotUpload.fields(metadata, spot)["tqrg"])
+        }
+        for (sample in listOf("7038600 Hz / LSB / 2400 Hz", "7038600 Hz / MODE ERROR -1", "7038601 Hz / USB / 2400 Hz")) {
+            val metadata = requireNotNull(RxMetadata.hamlib("DD0UL", "JN58td", sample))
+            assertFalse(metadata.uploadAllowed)
+            assertTrue(runCatching { SpotUpload.fields(metadata, spot) }.isFailure)
+        }
+        assertNull(RxMetadata.hamlib("DD0UL", "JN58td", "ERROR: disconnected"))
+    }
     @Test fun frequencyUtcAndLocale() {
         val previous = Locale.getDefault()
         try {

@@ -21,6 +21,7 @@ internal class RxUploader(context: Context) {
     var uploaded by mutableIntStateOf(0); private set
     var failed by mutableIntStateOf(0); private set
     var skipped by mutableIntStateOf(0); private set
+    var lastResult by mutableStateOf(""); private set
     init {
         runCatching {
             val saved = JSONArray(prefs.getString("queue", "[]"))
@@ -34,15 +35,20 @@ internal class RxUploader(context: Context) {
         persist(); drain()
     }
     fun enable(value: Boolean) {
-        enabled = value; prefs.edit().putBoolean("enabled", value).apply()
+        enabled = value; lastResult = ""; prefs.edit().putBoolean("enabled", value).apply()
         if (!value) { job?.cancel(); connection?.disconnect(); queue.clear(); failed = 0; persist() }
         else drain()
     }
     fun enqueue(receiver: RxMetadata?, spots: List<WsprRxDecoder.Spot>) {
         if (!enabled) return
         for (spot in spots) {
-            val fields = runCatching { SpotUpload.fields(requireNotNull(receiver), spot) }.getOrNull()
-            if (fields == null) { skipped++; continue }
+            val result = runCatching { SpotUpload.fields(requireNotNull(receiver) { "RX dial unknown" }, spot) }
+            val fields = result.getOrNull()
+            if (fields == null) {
+                skipped++
+                lastResult = "Spot skipped: " + (result.exceptionOrNull()?.message ?: "Invalid RX report")
+                continue
+            }
             val key = SpotUpload.key(fields)
             if (key in sent || queue.any { SpotUpload.key(it) == key }) continue
             if (queue.size >= 500) { skipped++; continue }
@@ -67,9 +73,11 @@ internal class RxUploader(context: Context) {
                 var accepted = false
                 for (wait in listOf(0L, 10_000L, 30_000L)) {
                     delay(wait)
-                    accepted = try { withContext(Dispatchers.IO) { post(fields) } }
+                    val result = try { withContext(Dispatchers.IO) { post(fields) } }
                         catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { false }
+                        catch (e: Exception) { Pair(false, "Upload error: " + (e.message ?: e.javaClass.simpleName)) }
+                    accepted = result.first
+                    lastResult = result.second
                     if (accepted) break
                 }
                 if (!enabled) break
@@ -82,18 +90,20 @@ internal class RxUploader(context: Context) {
             }
         }
     }
-    private fun post(fields: Map<String, String>): Boolean {
+    private fun post(fields: Map<String, String>): Pair<Boolean, String> {
         val conn = URL("https://wsprnet.org/post/").openConnection() as HttpURLConnection
         connection = conn
         try {
             conn.requestMethod = "POST"; conn.doOutput = true; conn.instanceFollowRedirects = false
             conn.connectTimeout = 8000; conn.readTimeout = 10000
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            conn.setRequestProperty("User-Agent", "WSPR-Android/0.1.2")
+            conn.setRequestProperty("User-Agent", "WSPR-Android/0.2.25")
             val bytes = SpotUpload.encode(fields).toByteArray(Charsets.UTF_8)
             conn.setFixedLengthStreamingMode(bytes.size)
             conn.outputStream.use { it.write(bytes) }
-            return conn.responseCode in 200..299 && conn.inputStream.bufferedReader().use { reader ->
+            val code = conn.responseCode
+            if (code !in 200..299) return Pair(false, "WSPRnet HTTP $code")
+            val accepted = conn.inputStream.bufferedReader().use { reader ->
                 val body = StringBuilder()
                 val buffer = CharArray(512)
                 while (body.length < 4096) {
@@ -103,6 +113,7 @@ internal class RxUploader(context: Context) {
                 }
                 SpotUpload.accepted(body.toString())
             }
+            return Pair(accepted, if (accepted) "WSPRnet HTTP $code: spot accepted" else "WSPRnet HTTP $code: no spot acknowledgement")
         } finally { conn.disconnect(); if (connection === conn) connection = null }
     }
     fun close() { connection?.disconnect(); scope.cancel() }
