@@ -58,6 +58,33 @@ class HamlibPttSessionTest {
         assertFalse(s.active)
     }
 
+    @Test fun mutedPreflightDoesNotKeyUntilRequested() {
+        val s = session()
+        s.preparePtt()
+        assertEquals(HamlibCatalog.PTT_WAIT, s.nextCommand())
+        assertTrue(s.ready)
+        assertTrue(s.urgentPolling)
+        val token = s.requestPtt()
+        assertEquals(HamlibCatalog.PTT_ON, s.nextCommand())
+        assertFalse(s.isKeyed(token))
+        s.onResult("PTT: ON")
+        assertTrue(s.isKeyed(token))
+        s.releasePtt()
+        assertEquals(HamlibCatalog.PTT_OFF, s.nextCommand())
+        s.onResult("PTT: OFF")
+        assertTrue(s.ready)
+        assertEquals(0L, s.nextCommand())
+    }
+
+    @Test fun stoppedPreflightNeverKeys() {
+        val s = session()
+        s.preparePtt()
+        assertEquals(HamlibCatalog.PTT_WAIT, s.nextCommand())
+        s.releasePtt()
+        assertEquals(0L, s.nextCommand())
+        assertTrue(s.ready)
+    }
+
     @Test fun cancelledBeforeDispatchNeverKeys() {
         val s = session()
         val token = s.requestPtt()

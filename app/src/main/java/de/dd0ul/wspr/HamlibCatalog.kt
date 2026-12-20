@@ -8,7 +8,9 @@ internal object HamlibCatalog {
     const val USB = 1
     const val PKTUSB = 2
     data class Model(val id: Int, val manufacturer: String, val name: String,
-        val rxRanges: List<FrequencyRange> = emptyList(), val txRanges: List<FrequencyRange> = emptyList())
+        val rxRanges: List<FrequencyRange> = emptyList(), val txRanges: List<FrequencyRange> = emptyList(),
+        val serial: Boolean = false, val catPtt: Boolean = false, val maxBaud: Int = 9600,
+        val dataBits: Int = 8, val stopBits: Int = 1, val parity: Int = 0, val handshake: Int = 0)
 
     internal fun parseRanges(value: String): List<FrequencyRange> = value.split(';').mapNotNull { item ->
         val p = item.split(',')
@@ -59,11 +61,14 @@ internal object HamlibCatalog {
     fun isThd74(model: Model): Boolean = model.manufacturer.equals("Kenwood", true) &&
         model.name.replace("-", "").replace(" ", "").equals("THD74", true)
     fun isX6100(model: Model): Boolean = model.id == 3087
-    // Explicit USB beta profiles. A catalog entry alone does not establish USB or TX support.
+    // Known USB port mappings are retained; all other serial rigs use the generic USB port picker.
     fun isIcomUsb(model: Model): Boolean = model.manufacturer.equals("Icom", true) && model.id in setOf(3073, 3078, 3085)
-    fun supportsUsbRead(model: Model): Boolean = supportsPtt(model) || isThd74(model)
+    fun isKnownYaesu(model: Model): Boolean = model.manufacturer.equals("Yaesu", true) && model.id in setOf(1035, 1049, 1051)
+    fun genericUsb(model: Model): Boolean = model.serial && model.id != 1 && !isIcomUsb(model) && !isX6100(model) && !isKnownYaesu(model) && !isThd74(model)
+    fun supportsUsbRead(model: Model): Boolean = model.id != 1 && (model.serial || isThd74(model))
     fun supportsTune(model: Model): Boolean = supportsUsbRead(model)
-    fun txLeadMs(model: Model): Long = if (model.id == 1051) 3000L else 6000L
+    const val DEFAULT_PTT_LEAD_MS = 200L
+    val pttLeadOptions = listOf(100L, 200L, 300L, 500L, 750L, 1000L, 1500L, 2000L, 3000L, 4000L, 6000L)
     @Synchronized fun readUsb(model: Model, endpoint: String, observer: java.util.function.Predicate<String>? = null,
         tune: java.util.function.LongSupplier? = null, tuneResult: java.util.function.Consumer<String>? = null): String {
         require(supportsUsbRead(model))
@@ -74,8 +79,8 @@ internal object HamlibCatalog {
     const val PTT_ON = -100001L
     const val PTT_OFF = -100002L
     const val PTT_READ = -100003L
-    fun supportsPtt(model: Model): Boolean = isIcomUsb(model) || isX6100(model) ||
-        (model.manufacturer.equals("Yaesu", true) && model.id in setOf(1035, 1049, 1051))
+    const val PTT_WAIT = -100004L
+    fun supportsPtt(model: Model): Boolean = supportsUsbRead(model) && model.catPtt && model.txRanges.isNotEmpty()
     private external fun nativeModels(): ArrayList<String>
     var loadError: String? = null; private set
     val models: List<Model> by lazy {
@@ -83,8 +88,10 @@ internal object HamlibCatalog {
             System.loadLibrary("hamlib")
             System.loadLibrary("hamlibcatalog")
             nativeModels().mapNotNull { row ->
-                val p = row.split('\t', limit = 5)
-                if (p.size != 5) null else p[0].toIntOrNull()?.let { Model(it, p[1], p[2], parseRanges(p[3]), parseRanges(p[4])) }
+                val p = row.split('\t', limit = 12)
+                if (p.size != 12) null else p[0].toIntOrNull()?.let { Model(it, p[1], p[2], parseRanges(p[3]), parseRanges(p[4]),
+                    p[5] == "1", p[6] == "1", p[7].toIntOrNull() ?: 9600, p[8].toIntOrNull() ?: 8,
+                    p[9].toIntOrNull() ?: 1, p[10].toIntOrNull() ?: 0, p[11].toIntOrNull() ?: 0) }
             }.distinctBy { it.id }.sortedWith(compareBy<Model, String>(String.CASE_INSENSITIVE_ORDER) { it.manufacturer }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
         } catch (e: LinkageError) { loadError = e.toString(); android.util.Log.e("HamlibCatalog", "Native load failed", e); emptyList() }
     }

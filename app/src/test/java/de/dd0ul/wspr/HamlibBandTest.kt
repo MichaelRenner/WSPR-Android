@@ -6,7 +6,7 @@ import org.junit.Test
 class HamlibBandTest {
     private val rx = HamlibCatalog.parseRanges("100000,30000000,3;50000000,54000000,1;")
     private val tx = HamlibCatalog.parseRanges("14000000,14350000,2;")
-    private val model = HamlibCatalog.Model(3087, "Xiegu", "X6100", rx, tx)
+    private val model = HamlibCatalog.Model(3087, "Xiegu", "X6100", rx, tx, serial = true, catPtt = true)
 
     @Test fun rxAndTxAreIndependentAndModeSpecific() {
         val bands = HamlibCatalog.bands(model)
@@ -32,7 +32,7 @@ class HamlibBandTest {
     }
 
     @Test fun thd74BandBRxOverrideNeverEnablesTx() {
-        val handheld = HamlibCatalog.Model(1, "Kenwood", "TH-D74",
+        val handheld = HamlibCatalog.Model(9999, "Kenwood", "TH-D74",
             HamlibCatalog.parseRanges("118000000,174000000,1;320000000,524000000,1;"))
         val bands = HamlibCatalog.bands(handheld)
         assertTrue(bands.any { it.band == "20 m" })
@@ -53,7 +53,7 @@ class HamlibBandTest {
 
     @Test fun ic7610DataModeAndPowerSessionAreTxEligible() {
         val ranges = HamlibCatalog.parseRanges("1800000,2000000,3;7000000,7200000,3;14000000,14350000,3;")
-        val ic7610 = HamlibCatalog.Model(3078, "Icom", "IC-7610", ranges, ranges)
+        val ic7610 = HamlibCatalog.Model(3078, "Icom", "IC-7610", ranges, ranges, serial = true, catPtt = true)
         val dial = Dial.all.first { it.band == "20 m" }
         assertEquals(HamlibCatalog.PKTUSB, HamlibCatalog.tuneMode(ic7610, dial))
         assertTrue(HamlibCatalog.txAllowed(ic7610, dial.hz, HamlibCatalog.PKTUSB, 1500))

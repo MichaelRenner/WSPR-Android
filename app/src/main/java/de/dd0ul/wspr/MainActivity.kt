@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: Int, val dtr: Boolean, val rts: Boolean, val timeout: Int, val usbDeviceName: String? = null)
+private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: Int, val dtr: Boolean, val rts: Boolean, val timeout: Int, val usbDeviceName: String? = null, val pttLeadMs: Long = HamlibCatalog.DEFAULT_PTT_LEAD_MS)
 
 @Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: CatController, foreground: Boolean, reports: TxReports, uploader: RxUploader, onDemo: () -> Unit) {
     var s by remember { mutableStateOf(store.load()) }
@@ -146,7 +146,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
         }
         hamlibPolling = true
         hamlibResult.value = ""
-        val ptt = if (HamlibCatalog.supportsPtt(request.model)) HamlibPttSession(HamlibCatalog.txLeadMs(request.model), model = request.model) else null
+        val ptt = if (HamlibCatalog.supportsPtt(request.model)) HamlibPttSession(request.pttLeadMs, model = request.model) else null
         if (ptt != null) cat.attachHamlib(ptt)
         try {
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -155,8 +155,13 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                     if (job?.isActive != true) false
                     else {
                         hamlibResult.value = sample
-                        repeat(if (ptt?.fastPolling == true) 2 else 10) {
-                            if (job.isActive && (ptt?.fastPolling != true || it < 2)) Thread.sleep(100)
+                        // Check at short intervals so a new PTT reservation wakes the worker promptly.
+                        if (ptt?.urgentPolling == true) Thread.sleep(20)
+                        else {
+                            val loops = if (ptt?.fastPolling == true) 10 else 50
+                            repeat(loops) {
+                                if (job.isActive && ptt?.urgentPolling != true) Thread.sleep(20)
+                            }
                         }
                         job.isActive
                     }
@@ -567,7 +572,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                             cat.transport(listOf("none", "usb", "none", "network")[index])
                         }
                         if (hamlibMode) {
-                            if (!rxOnlySettings) Text("TX: supported USB profiles only. Confirmed CAT PTT, USB/data mode and RF power required.")
+                            if (!rxOnlySettings) Text("TX requires confirmed CAT PTT, USB/data mode and RF power.")
                             if (!rxOnlySettings && cat.hamlibTx && !cat.hamlibTxReady && !audio.active)
                                 Text("Waiting for Hamlib PTT OFF confirmation.")
                             HamlibCatalogSettings(cat.none && !audio.active,
@@ -865,8 +870,8 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         prefs.edit().putInt("model", selected.id).apply()
     }
     var readback by remember(selected.id) { mutableStateOf("") }
-    val rates = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200)
-    var baud by remember(selected.id) { mutableIntStateOf(prefs.getInt("baud_${selected.id}", if (HamlibCatalog.isFtx(selected)) 38400 else if (HamlibCatalog.isX6100(selected)) 19200 else if (HamlibCatalog.isIcomUsb(selected)) 115200 else if (HamlibCatalog.supportsPtt(selected)) 38400 else 9600).takeIf { it in rates } ?: 9600) }
+    val rates = listOf(300, 600, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400)
+    var baud by remember(selected.id) { mutableIntStateOf(prefs.getInt("baud_${selected.id}", if (HamlibCatalog.isFtx(selected)) 38400 else if (HamlibCatalog.isX6100(selected)) 19200 else if (HamlibCatalog.isIcomUsb(selected)) 115200 else if (HamlibCatalog.isKnownYaesu(selected)) 38400 else if (HamlibCatalog.isThd74(selected)) 9600 else selected.maxBaud.takeIf { it in rates } ?: 9600).takeIf { it in rates } ?: 9600) }
     if (selected.id != 1) {
         Text("Baud rate")
         Choice("$baud Bd", rates.map { "$it Bd" }, enabled = !reading) {
@@ -876,11 +881,27 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         }
         if (!HamlibCatalog.supportsUsbRead(selected)) Text("Baud rate saved for this model; USB readback not yet implemented.")
     }
-    var dtr by remember(selected.id) { mutableStateOf(!HamlibCatalog.isIcomUsb(selected)) }
+    var pttLeadMs by remember(selected.id) { mutableStateOf(prefs.getLong("ptt_lead_${selected.id}", HamlibCatalog.DEFAULT_PTT_LEAD_MS).takeIf { it in HamlibCatalog.pttLeadOptions } ?: HamlibCatalog.DEFAULT_PTT_LEAD_MS) }
+    if (HamlibCatalog.supportsPtt(selected)) {
+        Text("PTT lead time")
+        Choice("$pttLeadMs ms", HamlibCatalog.pttLeadOptions.map { "$it ms" }, enabled = !reading) {
+            pttLeadMs = it.substringBefore(' ').toLong()
+            prefs.edit().putLong("ptt_lead_${selected.id}", pttLeadMs).apply()
+        }
+        if (verboseInfo) Text("Time before the scheduled WSPR audio start to request CAT PTT. Increase if PTT is not confirmed in time.")
+    }
+    val defaultDtr = !HamlibCatalog.isIcomUsb(selected) && !HamlibCatalog.genericUsb(selected)
+    var dtr by remember(selected.id) { mutableStateOf(defaultDtr) }
     var selectedUsbName by remember(selected.id) { mutableStateOf<String?>(null) }
     var icomUsbDevices by remember(selected.id) { mutableStateOf(emptyList<android.hardware.usb.UsbDevice>()) }
+    var genericPorts by remember(selected.id) { mutableStateOf(emptyList<HamlibUsbRead.PortChoice>()) }
     LaunchedEffect(selected.id, reading) {
-        if (HamlibCatalog.isIcomUsb(selected)) {
+        if (HamlibCatalog.genericUsb(selected)) {
+            while (true) {
+                genericPorts = HamlibUsbRead.genericPorts(context)
+                delay(1000)
+            }
+        } else if (HamlibCatalog.isIcomUsb(selected)) {
             while (true) {
                 icomUsbDevices = HamlibUsbRead.icomDevices(context)
                 delay(1000)
@@ -915,9 +936,20 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
                 selectedUsbName = icomDevices.getOrNull(choices.indexOf(label) - 1)?.deviceName
             }
         }
+        if (HamlibCatalog.genericUsb(selected)) {
+            Text("CAT USB serial port")
+            val choices = listOf("Auto (single port)") + genericPorts.map { it.label }
+            Choice(choices[genericPorts.indexOfFirst { it.key == selectedUsbName } + 1], choices, enabled = !reading) { label ->
+                selectedUsbName = genericPorts.getOrNull(choices.indexOf(label) - 1)?.key
+            }
+            Text("Select the CAT port; match the radio's baud rate and configure USB/data audio. Disable split on the radio.")
+        }
         if (selected.id == 1035) Text("CAT serial: 8N2; set the same baud rate on the radio.")
-        val usbChoiceReady = !HamlibCatalog.isIcomUsb(selected) ||
-            (if (selectedUsbName == null) icomDevices.size == 1 else icomDevices.any { it.deviceName == selectedUsbName })
+        val usbChoiceReady = when {
+            HamlibCatalog.genericUsb(selected) -> if (selectedUsbName == null) genericPorts.size == 1 else genericPorts.any { it.key == selectedUsbName }
+            HamlibCatalog.isIcomUsb(selected) -> if (selectedUsbName == null) icomDevices.size == 1 else icomDevices.any { it.deviceName == selectedUsbName }
+            else -> true
+        }
         if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.7.2 specifies 9600 Bd.")
         val resultLine = readback.lineSequence().firstOrNull().orEmpty()
         Text(when {
@@ -938,7 +970,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
         fun startRead(direct: Boolean) {
             val model = selected
             val speed = baud
-            val useDtr = if (verboseInfo) dtr else !HamlibCatalog.isIcomUsb(model)
+            val useDtr = if (verboseInfo) dtr else defaultDtr
             val useRts = if (verboseInfo) rts else false
             val writeTimeout = if (verboseInfo) timeout else 2000
             readback = ""
@@ -951,15 +983,15 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
                 } finally { setReading(false) }
             }
         }
-        if (!usbChoiceReady && !live) Text("Connect or select the CI-V USB serial device.", color = MaterialTheme.colorScheme.error)
+        if (!usbChoiceReady && !live) Text("Connect or select the CAT USB serial port.", color = MaterialTheme.colorScheme.error)
         if (live) {
             Button(onClick = onDisconnect) { Text("Disconnect Hamlib") }
             if (liveReadback.isNotBlank()) Text(liveReadback.lineSequence().first())
         } else {
             Button(enabled = usbAllowed && !reading && usbChoiceReady, onClick = {
                 readback = ""
-                onConnect(HamlibLiveRequest(selected, baud, if (verboseInfo) dtr else !HamlibCatalog.isIcomUsb(selected),
-                    if (verboseInfo) rts else false, if (verboseInfo) timeout else 2000, selectedUsbName))
+                onConnect(HamlibLiveRequest(selected, baud, if (verboseInfo) dtr else defaultDtr,
+                    if (verboseInfo) rts else false, if (verboseInfo) timeout else 2000, selectedUsbName, pttLeadMs))
             }) { Text("Connect Hamlib") }
             OutlinedButton(enabled = usbAllowed && !reading && usbChoiceReady, onClick = { startRead(false) }) { Text("Read frequency and mode") }
             if (liveReadback.isNotBlank()) Text(liveReadback.lineSequence().first())
@@ -982,5 +1014,9 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
             }
         }
     }
-    Text(if (HamlibCatalog.supportsPtt(selected)) "WSPR TX via confirmed Hamlib CAT PTT." else "Hamlib RX only for this model.")
+    Text(when {
+        HamlibCatalog.supportsPtt(selected) -> "WSPR TX via confirmed Hamlib CAT PTT (beta)."
+        HamlibCatalog.supportsUsbRead(selected) -> "Hamlib RX only: no compatible CAT PTT or WSPR TX range."
+        else -> "This model does not use a supported USB serial CAT connection."
+    })
 }

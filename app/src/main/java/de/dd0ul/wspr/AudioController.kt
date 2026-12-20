@@ -38,6 +38,8 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     private var wspr = false
     private var usePtt = false
     private var pttToken: Any? = null
+    private var pttRequestedAt = 0L
+    private var hamlibReserved = false
     private var audible = false
     private var armed = false
     @Volatile private var generation = 0L
@@ -45,7 +47,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     private var txBand: ReportBand? = null
     private var target = 0L
     // Keep the UTC WSPR start unchanged; allow the selected CAT backend to key up first.
-    internal val txLeadMs get() = if (cat.hamlibTx) cat.hamlibLeadMs else if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 4000L else 1000L
+    internal val txLeadMs get() = if (cat.hamlibTx) cat.hamlibLeadMs + 1500L else if (!cat.none && !cat.network && cat.radio == CatRadio.X6100) 4000L else 1000L
     private var preRollMs = 1000L
     private val preRollFrames get() = (WsprAudio.RATE * preRollMs / 1000L).toInt()
     private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
@@ -120,7 +122,11 @@ class AudioController internal constructor(context: Context, private val cat: Ca
                     if (remaining < -250) { stop("Missed UTC slot; arm again"); return }
                     if (cat.hamlibTx && !cat.hamlibBandAllowsTx(station.frequency.toIntOrNull() ?: 0)) { stop("Hamlib TX frequency not supported"); return }
                     if ((cat.hamlibTx && !cat.hamlibTxReady) || !cat.powerReady(station.power) || cat.releaseWarning) { stop("RF power or CAT release unconfirmed"); return }
-                    try { txBand = ReportBand.at(cat.frequency); beforePlayback(); playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll) }
+                    try {
+                        txBand = ReportBand.at(cat.frequency); beforePlayback()
+                        if (cat.hamlibTx && usePtt) { cat.prepareHamlibPtt(); hamlibReserved = true }
+                        playing = true; nextTxSlot = null; armed = false; started = SystemClock.elapsedRealtime(); t.play(); handler.post(poll)
+                    }
                     catch (e: Exception) { stop("Playback error: ${e.message}") }
                 }
             }
@@ -129,7 +135,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
     }
     private val listener = AudioRouting.OnRoutingChangedListener { checkRoute() }
     private val poll = object : Runnable {
-        override fun run() { checkRoute(); if (track != null && !armed) handler.postDelayed(this, 100) }
+        override fun run() { checkRoute(); if (track != null && !armed) handler.postDelayed(this, if (cat.hamlibTx && !audible) 20L else 100L) }
     }
     private val callback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) { refresh() }
@@ -204,6 +210,7 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             started = SystemClock.elapsedRealtime(); active = true; status = "Checking audio route (muted)"
             t.addOnRoutingChangedListener(listener, handler)
             beforePlayback(); playing = true
+            if (cat.hamlibTx && usePtt) { cat.prepareHamlibPtt(); hamlibReserved = true }
             t.play(); handler.post(poll)
         } catch (e: Exception) { stop("Audio error: ${e.message ?: e.javaClass.simpleName}") }
     }
@@ -227,17 +234,29 @@ class AudioController internal constructor(context: Context, private val cat: Ca
             if (confirmed == null) {
                 if (wspr && (t.playbackHeadPosition >= preRollFrames || SystemClock.elapsedRealtime() - started > preRollMs - 250)) { stop("Audio route confirmed too late; arm again"); return }
                 confirmed = d.id
-                if ((wspr || tuningTone) && usePtt) pttToken = cat.requestPtt()
+                if ((wspr || tuningTone) && usePtt && !cat.hamlibTx) pttToken = cat.requestPtt()
             }
             if ((wspr || tuningTone) && usePtt) {
                 if (!cat.active) { stop("CAT disconnected"); return }
-                val tooLate = SystemClock.elapsedRealtime() - started > preRollMs - 150 ||
-                    (wspr && t.playbackHeadPosition >= preRollFrames)
+                val elapsed = SystemClock.elapsedRealtime() - started
+                val tooLate = if (cat.hamlibTx) {
+                    if (wspr) elapsed >= preRollMs || t.playbackHeadPosition >= preRollFrames
+                    else elapsed >= 8000L
+                } else elapsed > preRollMs - 150 || (wspr && t.playbackHeadPosition >= preRollFrames)
+                if (cat.hamlibTx && pttToken == null) {
+                    // The muted audio route is preflighted separately from PTT lead time.
+                    // Never move the scheduled WSPR slot to compensate for slow CAT.
+                    if (tooLate) { stop("CAT PTT too late; increase PTT lead time"); return }
+                    if (wspr && elapsed < preRollMs - cat.hamlibLeadMs) return
+                    pttRequestedAt = SystemClock.elapsedRealtime()
+                    pttToken = cat.requestPtt()
+                }
                 if (pttToken?.let(cat::isKeyed) != true) {
-                    if (audible || tooLate) stop("CAT PTT unconfirmed")
+                    if (audible || tooLate) stop(if (cat.hamlibTx && !audible) "CAT PTT unconfirmed; increase PTT lead time" else "CAT PTT unconfirmed")
                     return
                 }
-                if (!audible && tooLate) { stop("CAT PTT too late"); return }
+                if (!audible && tooLate) { stop("CAT PTT too late; arm again"); return }
+                if (cat.hamlibTx && tuningTone && SystemClock.elapsedRealtime() - pttRequestedAt < cat.hamlibLeadMs) return
             }
             if (!audible) {
                 check(t.setVolume(level) == AudioTrack.SUCCESS) { "Cannot set audio level" }
@@ -269,12 +288,14 @@ class AudioController internal constructor(context: Context, private val cat: Ca
         if (audible) runCatching { track?.setVolume(level) }
     }
     private fun releaseTrack() {
-        if (pttToken != null) {
+        if (pttToken != null || hamlibReserved) {
             runCatching { track?.setVolume(0f) }
             cat.releasePtt()
         }
         playing = false
         pttToken = null
+        hamlibReserved = false
+        pttRequestedAt = 0L
         audible = false
         handler.removeCallbacks(poll)
         scheduled?.let { handler.removeCallbacks(it) }; scheduled = null

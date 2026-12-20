@@ -4,26 +4,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HamlibUsbProfileTest {
-    @Test fun explicitBetaProfilesAndLeadTime() {
-        val profiles = listOf(
+    private val ranges = HamlibCatalog.parseRanges("14000000,14350000,3;")
+
+    @Test fun capabilityBasedTransmitEligibility() {
+        val rigs = listOf(
             HamlibCatalog.Model(1051, "Yaesu", "FTX-1"),
             HamlibCatalog.Model(1035, "Yaesu", "FT-991"),
-            HamlibCatalog.Model(1049, "Yaesu", "FT-710"),
-            HamlibCatalog.Model(3073, "Icom", "IC-7300"),
             HamlibCatalog.Model(3078, "Icom", "IC-7610"),
-            HamlibCatalog.Model(3085, "Icom", "IC-705"),
-            HamlibCatalog.Model(3087, "Xiegu", "X6100")
+            HamlibCatalog.Model(9999, "Other", "Generic serial rig")
         )
-        profiles.forEach {
-            assertTrue(HamlibCatalog.supportsUsbRead(it))
-            assertTrue(HamlibCatalog.supportsPtt(it))
-            assertTrue(HamlibCatalog.supportsTune(it))
-            assertEquals(if (it.id == 1051) 3000L else 6000L, HamlibCatalog.txLeadMs(it))
+        rigs.forEach {
+            val model = it.copy(serial = true, catPtt = true, rxRanges = ranges, txRanges = ranges)
+            assertTrue(HamlibCatalog.supportsUsbRead(model))
+            assertTrue(HamlibCatalog.supportsPtt(model))
+            assertTrue(HamlibCatalog.supportsTune(model))
+            assertTrue(HamlibCatalog.txAllowed(model, 14095600L, HamlibCatalog.USB, 1500))
+            assertFalse(HamlibCatalog.supportsPtt(model.copy(catPtt = false)))
+            assertFalse(HamlibCatalog.supportsPtt(model.copy(txRanges = emptyList())))
+            assertFalse(HamlibCatalog.supportsPtt(model.copy(serial = false)))
         }
         assertFalse(HamlibCatalog.supportsPtt(HamlibCatalog.Model(1, "Hamlib", "Dummy")))
-        val handheld = HamlibCatalog.Model(9999, "Kenwood", "TH-D74")
+        val handheld = HamlibCatalog.Model(9998, "Kenwood", "TH-D74")
         assertTrue(HamlibCatalog.supportsUsbRead(handheld))
         assertFalse(HamlibCatalog.supportsPtt(handheld))
-        assertFalse(HamlibCatalog.supportsPtt(HamlibCatalog.Model(9998, "Icom", "Other")))
+        assertTrue(HamlibCatalog.genericUsb(rigs.last().copy(serial = true)))
+    }
+
+    @Test fun defaultPttLeadTimeIs200ms() {
+        assertEquals(200L, HamlibCatalog.DEFAULT_PTT_LEAD_MS)
+        assertTrue(HamlibCatalog.DEFAULT_PTT_LEAD_MS in HamlibCatalog.pttLeadOptions)
+        assertEquals(200L, HamlibPttSession().leadMs)
     }
 }

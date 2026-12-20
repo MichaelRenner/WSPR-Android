@@ -45,6 +45,13 @@ static void append_ranges(char *row, size_t size, const freq_range_t *ranges) {
         used += (size_t)n;
     }
 }
+static int serial_model(const struct rig_caps *caps) {
+    return caps->port_type == RIG_PORT_SERIAL;
+}
+static int cat_ptt(const struct rig_caps *caps) {
+    return serial_model(caps) && caps->set_ptt && caps->get_ptt &&
+        (caps->ptt_type == RIG_PTT_RIG || caps->ptt_type == RIG_PTT_RIG_MICDATA);
+}
 struct catalog { JNIEnv *env; jobject list; jmethodID add; };
 static int model(const struct rig_caps *caps, void *data) {
     struct catalog *c = data;
@@ -54,6 +61,9 @@ static int model(const struct rig_caps *caps, void *data) {
     snprintf(row, sizeof(row), "%d\t%s\t%s", (int)caps->rig_model, caps->mfg_name, caps->model_name);
     append_ranges(row, sizeof(row), rx);
     append_ranges(row, sizeof(row), tx);
+    size_t used = strlen(row);
+    snprintf(row + used, sizeof(row) - used, "\t%d\t%d\t%d\t%d\t%d\t%d\t%d", serial_model(caps), cat_ptt(caps),
+        caps->serial_rate_max, caps->serial_data_bits, caps->serial_stop_bits, (int)caps->serial_parity, (int)caps->serial_handshake);
     jstring s = (*c->env)->NewStringUTF(c->env, row);
     if (!s) return 0;
     (*c->env)->CallBooleanMethod(c->env, c->list, c->add, s);
@@ -76,11 +86,7 @@ JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *
     return list;
 }
 
-/* Explicit USB beta profiles, mirrored by HamlibCatalog.supportsPtt. */
-static int usb_tx_model(int model) {
-    return model == 1035 || model == 1049 || model == 1051 ||
-           model == 3073 || model == 3078 || model == 3085 || model == 3087;
-}
+/* CAT capabilities, not a model allow-list, govern PTT. */
 static int icom_data_model(int model) {
     return model == 3073 || model == 3078 || model == 3085 || model == 3087;
 }
@@ -153,17 +159,26 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
         if (next && report && !(*env)->ExceptionCheck(env)) {
             jlong target = (*env)->CallLongMethod(env, tune, next);
             if ((*env)->ExceptionCheck(env)) break;
+            if (target == -100004) {
+                /* Route preflight: leave the live connection idle until keying is requested. */
+                if (!test) break;
+                jstring sample = (*env)->NewStringUTF(env, result);
+                if (!sample) break;
+                jboolean keep = (*env)->CallBooleanMethod(env, observer, test, sample);
+                (*env)->DeleteLocalRef(env, sample);
+                if ((*env)->ExceptionCheck(env) || !keep) break;
+                continue;
+            }
             if (target != 0) {
                 char status[256];
                 if (target == -100001 || target == -100002 || target == -100003) {
                     int rc = -RIG_EINVAL;
                     ptt_t actual = RIG_PTT_OFF;
-                    if (usb_tx_model(model) && observer && rig->caps->set_ptt && rig->caps->get_ptt &&
-                        (rig->caps->ptt_type == RIG_PTT_RIG || rig->caps->ptt_type == RIG_PTT_RIG_MICDATA)) {
+                    if (cat_ptt(rig->caps) && observer) {
                         rc = RIG_OK;
                         if (target != -100003) {
                             ptt_t wanted = target == -100001 ?
-                                (icom_data_model(model) && rig->caps->ptt_type == RIG_PTT_RIG_MICDATA ? RIG_PTT_ON_DATA : RIG_PTT_ON)
+                                (rig->caps->ptt_type == RIG_PTT_RIG_MICDATA ? RIG_PTT_ON_DATA : RIG_PTT_ON)
                                 : RIG_PTT_OFF;
                             if (wanted != RIG_PTT_OFF && model != 1051) {
                                 rc = rig_get_ptt(rig, RIG_VFO_CURR, &actual);
@@ -191,7 +206,7 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                     pbwidth_t width = 0;
                     value_t level = {0};
                     float normalized = 0;
-                    int rc = usb_tx_model(model) && requested <= 100000 ? rig_get_freq(rig, RIG_VFO_CURR, &hz) : -RIG_EINVAL;
+                    int rc = cat_ptt(rig->caps) && requested <= 100000 ? rig_get_freq(rig, RIG_VFO_CURR, &hz) : -RIG_EINVAL;
                     if (rc == RIG_OK) rc = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
                     if (rc == RIG_OK) rc = rig_mW2power(rig, &normalized, requested, hz, mode);
                     if (rc == RIG_OK && normalized >= 0 && normalized <= 1) {
@@ -206,7 +221,7 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                 } else if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
                     /* Hamlib omits Band B HF RX; dedicated tuner checks range, VFO, step and readback. */
                     tune_thd74(rig, target, status, sizeof(status));
-                } else if (usb_tx_model(model) && target >= 100000 && target <= 500000000) {
+                } else if (serial_model(rig->caps) && target >= 100000 && target <= 500000000) {
                     const freq_range_t *rx, *tx;
                     default_ranges(rig->caps, &rx, &tx);
                     rmode_t wanted_mode = icom_data_model(model) ? RIG_MODE_PKTUSB : RIG_MODE_USB;
@@ -253,7 +268,7 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
             snprintf(result, sizeof(result), "%.0f Hz / MODE ERROR %d: %s", (double)freq, m, rigerror(m));
         else snprintf(result, sizeof(result), "ERROR: frequency=%d (%s), mode=%d (%s)", f, rigerror(f), m, rigerror(m));
         /* Read configured RF power, not instantaneous forward power. */
-        if (f == RIG_OK && freq > 0 && m == RIG_OK && usb_tx_model(model)) {
+        if (f == RIG_OK && freq > 0 && m == RIG_OK && cat_ptt(rig->caps)) {
             value_t level = {0};
             unsigned int mw = 0;
             int lp = rig_get_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, &level);

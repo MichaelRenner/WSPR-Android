@@ -23,6 +23,17 @@ internal object HamlibUsbRead {
         else UsbSerialProber.getDefaultProber().probeDevice(device)
             ?: if (CdcAcmSerialDriver.probe(device)) CdcAcmSerialDriver(device) else null
 
+    private fun genericDriver(device: UsbDevice) = UsbSerialProber.getDefaultProber().probeDevice(device)
+        ?: if (CdcAcmSerialDriver.probe(device)) CdcAcmSerialDriver(device) else null
+
+    data class PortChoice(val key: String, val label: String)
+    fun genericPorts(context: Context): List<PortChoice> =
+        (context.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.values.sortedBy { it.deviceName }.flatMap { device ->
+            genericDriver(device)?.ports.orEmpty().map { port ->
+                PortChoice("${device.deviceName}#${port.portNumber}", "${device.productName ?: "USB serial"} · ${device.deviceName} · port ${port.portNumber + 1}")
+            }
+        }
+
     fun icomDevices(context: Context): List<UsbDevice> =
         (context.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.values
             .filter { icomDriver(it) != null }.sortedBy { it.deviceName }
@@ -38,9 +49,14 @@ internal object HamlibUsbRead {
                 !it.productName.orEmpty().contains("TH-D75", ignoreCase = true)
             else if (HamlibCatalog.isX6100(model)) it.vendorId == 0x1a86 && it.productId == 0x55d2
             else if (HamlibCatalog.isIcomUsb(model)) icomDriver(it) != null
+            else if (HamlibCatalog.genericUsb(model)) genericDriver(it) != null
             else it.vendorId == 0x10c4 && it.interfaceCount == 2
         }
-        val device = (if (HamlibCatalog.isIcomUsb(model) && usbDeviceName != null)
+        val generic = HamlibCatalog.genericUsb(model)
+        val genericKey = if (generic) usbDeviceName ?: genericPorts(context).singleOrNull()?.key else null
+        if (generic) check(genericKey != null) { "Select the CAT USB serial port" }
+        val device = (if (generic) candidates.singleOrNull { it.deviceName == genericKey?.substringBeforeLast('#') }
+        else if (HamlibCatalog.isIcomUsb(model) && usbDeviceName != null)
             candidates.singleOrNull { it.deviceName == usbDeviceName }
         else candidates.singleOrNull()) ?: error("Select exactly one compatible CAT USB device (Icom: CI-V / Port A) for ${model.name} USB device. USB detected: " +
             usb.deviceList.values.joinToString("; ") { "%04x:%04x %s (%d interfaces)".format(it.vendorId, it.productId, it.productName.orEmpty(), it.interfaceCount) }.ifEmpty { "none" })
@@ -63,11 +79,22 @@ internal object HamlibUsbRead {
             ?: error("Expected second X6100 CDC ACM port")
         else if (HamlibCatalog.isIcomUsb(model)) icomDriver(device)?.ports?.firstOrNull()
             ?: error("Icom CI-V serial port unavailable")
+        else if (generic) genericDriver(device)?.ports?.singleOrNull { it.portNumber == genericKey?.substringAfterLast('#')?.toIntOrNull() }
+            ?: error("Selected CAT USB serial port unavailable")
         else Cp21xxSerialDriver(device).ports[0]
         val connection = usb.openDevice(device) ?: error("USB open failed")
         val trace = StringBuilder()
         fun record(message: String) = synchronized(trace) { if (trace.length < 12000) trace.append(message.take(500)).append('\n') }
-        record("USB %04x:%04x, %d Bd, 8N%d".format(device.vendorId, device.productId, baud, if (model.id == 1035) 2 else 1))
+        val dataBits = if (generic) model.dataBits.takeIf { it in 5..8 } ?: 8 else 8
+        val stopBits = if (model.id == 1035 || (generic && model.stopBits == 2)) UsbSerialPort.STOPBITS_2 else UsbSerialPort.STOPBITS_1
+        val parity = if (generic) when (model.parity) {
+            1 -> UsbSerialPort.PARITY_ODD
+            2 -> UsbSerialPort.PARITY_EVEN
+            3 -> UsbSerialPort.PARITY_MARK
+            4 -> UsbSerialPort.PARITY_SPACE
+            else -> UsbSerialPort.PARITY_NONE
+        } else UsbSerialPort.PARITY_NONE
+        record("USB %04x:%04x, %d Bd, %d data bits, parity %d, stop bits %d".format(device.vendorId, device.productId, baud, dataBits, parity, stopBits))
         record("Driver: ${port.driver.javaClass.simpleName}, port ${port.portNumber}")
         for (i in 0 until device.interfaceCount) {
             val intf = device.getInterface(i)
@@ -79,10 +106,14 @@ internal object HamlibUsbRead {
         }
         try {
             port.open(connection)
-            val stopBits = if (model.id == 1035) UsbSerialPort.STOPBITS_2 else UsbSerialPort.STOPBITS_1
-            port.setParameters(baud, 8, stopBits, UsbSerialPort.PARITY_NONE)
+            port.setParameters(baud, dataBits, stopBits, parity)
+            if (generic && model.handshake != 0) {
+                val flow = if (model.handshake == 2) UsbSerialPort.FlowControl.RTS_CTS else UsbSerialPort.FlowControl.XON_XOFF
+                check(flow in port.supportedFlowControl) { "USB serial adapter does not support required CAT flow control" }
+                port.setFlowControl(flow)
+            }
             if (UsbSerialPort.ControlLine.DTR in port.supportedControlLines) port.setDTR(dtr)
-            if (UsbSerialPort.ControlLine.RTS in port.supportedControlLines) port.setRTS(rts)
+            if ((!generic || model.handshake != 2) && UsbSerialPort.ControlLine.RTS in port.supportedControlLines) port.setRTS(rts)
             record("DTR=$dtr RTS=$rts timeout=$timeout ms")
             if (direct) {
                 require(handheld)

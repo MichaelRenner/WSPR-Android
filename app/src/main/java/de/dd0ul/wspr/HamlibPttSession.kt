@@ -5,18 +5,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** One live USB session. Only its Hamlib worker consumes commands and reports results. */
-internal class HamlibPttSession(override val leadMs: Long = 3000L, private val now: () -> Long = { System.nanoTime() / 1_000_000L }, private val model: HamlibCatalog.Model? = null) : CatController.HamlibSession {
+internal class HamlibPttSession(override val leadMs: Long = HamlibCatalog.DEFAULT_PTT_LEAD_MS, private val now: () -> Long = { System.nanoTime() / 1_000_000L }, private val model: HamlibCatalog.Model? = null) : CatController.HamlibSession {
     private data class State(val hz: Long? = null, val power: Int? = null, val mode: Int = 0,
         val off: Boolean = false, val owned: Boolean = false, val wanted: Boolean = false,
         val token: Any? = null, val confirmedAt: Long? = null, val closed: Boolean = false)
     private var state by mutableStateOf(State())
     private var inFlight = 0L
+    private var reserved = false
     override val active get() = synchronized(this) { !state.closed && state.hz != null }
     override val frequency get() = synchronized(this) { if (state.closed) null else state.hz }
     override val offConfirmed get() = synchronized(this) { state.off }
     override val ready get() = synchronized(this) { active && state.off && !state.owned && !state.wanted && inFlight == 0L }
     override val releaseWarning get() = synchronized(this) { state.owned && !state.wanted }
-    val fastPolling get() = synchronized(this) { state.owned || state.wanted }
+    val fastPolling get() = synchronized(this) { state.owned || state.wanted || reserved }
+    val urgentPolling get() = synchronized(this) { (reserved && !state.owned) || (state.wanted && state.confirmedAt == null) || (state.owned && !state.wanted) }
     override fun powerReady(dbm: Int): Boolean = synchronized(this) {
         active && state.mode != 0 && state.power == dbm
     }
@@ -39,6 +41,8 @@ internal class HamlibPttSession(override val leadMs: Long = 3000L, private val n
         }, power = power)
     }
 
+    @Synchronized override fun preparePtt() { reserved = true }
+
     @Synchronized override fun requestPtt(): Any {
         check(ready) { "Hamlib PTT OFF not confirmed" }
         val token = Any()
@@ -51,6 +55,7 @@ internal class HamlibPttSession(override val leadMs: Long = 3000L, private val n
             state.confirmedAt?.let { now() - it <= 4000L } == true
 
     @Synchronized override fun releasePtt() {
+        reserved = false
         state = state.copy(wanted = false, token = null, confirmedAt = null)
     }
 
@@ -61,6 +66,7 @@ internal class HamlibPttSession(override val leadMs: Long = 3000L, private val n
             state.wanted && !state.owned -> HamlibCatalog.PTT_ON
             state.owned -> HamlibCatalog.PTT_READ
             active && !state.off -> HamlibCatalog.PTT_READ
+            reserved -> return HamlibCatalog.PTT_WAIT
             else -> 0L
         }
         if (command == HamlibCatalog.PTT_ON) state = state.copy(owned = true, off = false)
@@ -86,6 +92,7 @@ internal class HamlibPttSession(override val leadMs: Long = 3000L, private val n
     }
 
     @Synchronized fun disconnected() {
+        reserved = false
         state = state.copy(closed = true, wanted = false, token = null, confirmedAt = null, hz = null)
     }
 }
