@@ -1,6 +1,6 @@
 # Hardware test matrix — WSPR for Android
 
-Last updated: 2026-12-21 · Current development version: **0.2.26 Beta**
+Last updated: 2026-12-21 · Current development version: **0.2.27 Beta**
 
 This living test log records actual hardware tests, including unsuccessful and partial tests. A catalog entry, implemented feature, or successful APK build is **not** evidence that the hardware works. Results apply only to the recorded app version, radio, CAT backend, and configuration. An unknown version or parameter is marked **not recorded**, rather than assumed to be the latest version.
 
@@ -35,7 +35,7 @@ These entries describe what must still be verified, not additional successful te
 | Target app version | Transceiver / configuration | Test required |
 | --- | --- | --- |
 | 0.2.26 or newer | Yaesu FTX-1 / Hamlib USB CAT | Regression: RX, RF power, Tune, scheduled WSPR TX, confirmed PTT and return to RX. Operator reports a 1000 ms PTT lead time in 0.2.26; verify RX/TX outcome and repeatability. |
-| 0.2.26 or newer | Icom IC-7610 / Hamlib USB CAT | Verify that the explicitly selected CAT USB port persists across restarts/reconnections instead of reverting to `Auto`. Clarify audio level and RF power behavior with the tester; verify selected RF power agrees with radio, PTT timing and scheduled WSPR TX. Regression: Tune and opt-in/local-only WSPRnet behavior (both confirmed in 0.2.25). |
+| 0.2.27 or newer | Icom IC-7610 / Hamlib USB CAT | Retest newly implemented per-model CAT USB port persistence across restarts/reconnections; verify that a missing/ambiguous saved port blocks connection instead of reverting to `Auto`. Clarify audio level and RF power behavior with the tester; verify the selected RF power agrees with radio, TX is inhibited for more than 10% excess even within the same WSPR dBm class, PTT timing and scheduled WSPR TX. Regression: Tune and opt-in/local-only WSPRnet behavior (both confirmed in 0.2.25). |
 | 0.2.26 or newer | Xiegu X6100 / Native USB CAT and Hamlib USB CAT (separate tests) | Known working OTG setup; reliable USB connection during repeated TX slots; PTT confirmation and release; test differing PTT lead times for Hamlib. |
 | 0.2.24 or newer | Kenwood TH-D74 / Hamlib USB CAT | RX band selection on 2 m/70 cm, frequency tuning, waterfall, decoder and reconnect. |
 | Current beta | Kenwood TH-D75 / Native USB CAT | Hardware RX recognition, CAT frequency readback and actual reception; TX intentionally disabled. |

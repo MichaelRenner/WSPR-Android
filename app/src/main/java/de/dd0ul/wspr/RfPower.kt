@@ -12,6 +12,17 @@ internal object RfPower {
         val dbm = 10 * log10(mw.toDouble())
         return Station.powers.minByOrNull { abs(it - dbm) }!!
     }
+    // WSPR quantizes dBm, but a matching quantized class alone is not a power limit.
+    // Use integer milliwatts so the upper tolerance is exactly 10%, without rounding up.
+    fun verified(dbm: Int, actualMw: Int): Boolean =
+        dbm in Station.powers && actualMw > 0 && bestMatch(actualMw) == dbm &&
+            actualMw.toLong() * 10 <= milliwatts(dbm).toLong() * 11
+
+    fun hamlibReadback(line: String): Int? =
+        Regex("RF power: ([0-9]+(?:[.][0-9]+)?) W").find(line)?.groupValues?.get(1)
+            ?.toDoubleOrNull()?.let { it * 1000.0 }
+            ?.takeIf { it.isFinite() && it in 1.0..1000000.0 }?.roundToInt()
+
     data class Pc(val watts: Int, val amplifier: Int? = null)
     fun parsePc(model: CatRadio, bytes: String): Pc? = when (model) {
         CatRadio.TS480 -> Regex("(?:^|;)PC([0-9]{3});").findAll(bytes).lastOrNull()

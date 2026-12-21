@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include <math.h>
 struct trace_buffer { char text[24000]; size_t used; };
 static int capture_trace(enum rig_debug_level_e level, rig_ptr_t arg, const char *fmt, va_list ap) {
     (void)level;
@@ -84,6 +85,26 @@ JNIEXPORT jobject JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeModels(JNIEnv *
     struct catalog c = {env, list, add};
     rig_list_foreach(model, &c);
     return list;
+}
+
+/* Match RfPower.verified in Kotlin. The target is a WSPR dBm value
+ * converted to the nearest integer milliwatt before it reaches this bridge. */
+static int wspr_power_class(unsigned int mw) {
+    if (!mw) return -1;
+    double dbm = 10.0 * log10((double)mw);
+    double best_error = 1e9;
+    int best = -1;
+    for (int p = 0; p <= 60; ++p) {
+        if (p % 10 != 0 && p % 10 != 3 && p % 10 != 7) continue;
+        double error = fabs(p - dbm);
+        if (error < best_error) { best_error = error; best = p; }
+    }
+    return best;
+}
+static int rf_power_verified(unsigned int requested, unsigned int actual) {
+    return requested > 0 && actual > 0 &&
+        (unsigned long long)actual * 10 <= (unsigned long long)requested * 11 &&
+        wspr_power_class(requested) == wspr_power_class(actual);
 }
 
 /* CAT capabilities, not a model allow-list, govern PTT. */
@@ -200,7 +221,7 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                     if (rc == RIG_OK) snprintf(status, sizeof(status), "PTT: %s", actual == RIG_PTT_OFF ? "OFF" : "ON");
                     else snprintf(status, sizeof(status), "PTT failed (%d): %s", rc, rigerror(rc));
                 } else if (target < 0) {
-                    unsigned int requested = (unsigned int)(-target), actual = 0;
+                    unsigned int requested = (unsigned int)(-target), actual = 0, predicted = 0;
                     freq_t hz = 0;
                     rmode_t mode = RIG_MODE_NONE;
                     pbwidth_t width = 0;
@@ -210,13 +231,19 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
                     if (rc == RIG_OK) rc = rig_get_mode(rig, RIG_VFO_CURR, &mode, &width);
                     if (rc == RIG_OK) rc = rig_mW2power(rig, &normalized, requested, hz, mode);
                     if (rc == RIG_OK && normalized >= 0 && normalized <= 1) {
-                        level.f = normalized;
-                        rc = rig_set_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, level);
-                        if (rc == RIG_OK) rc = rig_get_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, &level);
-                        if (rc == RIG_OK) rc = rig_power2mW(rig, &actual, level.f, hz, mode);
+                        rc = rig_power2mW(rig, &predicted, normalized, hz, mode);
+                        if (rc == RIG_OK && !rf_power_verified(requested, predicted)) rc = -RIG_EINVAL;
+                        if (rc == RIG_OK) {
+                            level.f = normalized;
+                            rc = rig_set_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, level);
+                            if (rc == RIG_OK) rc = rig_get_level(rig, RIG_VFO_CURR, RIG_LEVEL_RFPOWER, &level);
+                            if (rc == RIG_OK) rc = rig_power2mW(rig, &actual, level.f, hz, mode);
+                        }
                     } else if (rc == RIG_OK) rc = -RIG_EINVAL;
-                    if (rc == RIG_OK)
-                        snprintf(status, sizeof(status), "RF power requested %.3g W / readback %.3g W", requested / 1000.0, actual / 1000.0);
+                    if (rc == RIG_OK && rf_power_verified(requested, actual))
+                        snprintf(status, sizeof(status), "RF power requested %.3f W / readback %.3f W", requested / 1000.0, actual / 1000.0);
+                    else if (rc == RIG_OK)
+                        snprintf(status, sizeof(status), "RF power not verified: requested %.3f W / readback %.3f W", requested / 1000.0, actual / 1000.0);
                     else snprintf(status, sizeof(status), "RF power setting failed (%d): %s", rc, rigerror(rc));
                 } else if (strcmp(rig->caps->model_name, "TH-D74") == 0) {
                     /* Hamlib omits Band B HF RX; dedicated tuner checks range, VFO, step and readback. */
@@ -275,7 +302,7 @@ JNIEXPORT jstring JNICALL Java_de_dd0ul_wspr_HamlibCatalog_nativeRead(JNIEnv *en
             int pw = lp == RIG_OK ? rig_power2mW(rig, &mw, level.f, freq, mode) : lp;
             size_t used = strlen(result);
             if (lp == RIG_OK && pw == RIG_OK)
-                snprintf(result + used, sizeof(result) - used, " / RF power: %.3g W", mw / 1000.0);
+                snprintf(result + used, sizeof(result) - used, " / RF power: %.3f W", mw / 1000.0);
             else if (lp == RIG_OK)
                 snprintf(result + used, sizeof(result) - used, " / RF power raw: %.6f (conversion %d)", (double)level.f, pw);
             else

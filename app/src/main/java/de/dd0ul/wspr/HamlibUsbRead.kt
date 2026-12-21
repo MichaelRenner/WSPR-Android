@@ -26,21 +26,36 @@ internal object HamlibUsbRead {
     private fun genericDriver(device: UsbDevice) = UsbSerialProber.getDefaultProber().probeDevice(device)
         ?: if (CdcAcmSerialDriver.probe(device)) CdcAcmSerialDriver(device) else null
 
-    data class PortChoice(val key: String, val label: String)
-    fun genericPorts(context: Context): List<PortChoice> =
+    // A deviceName is an Android bus address, not a persistent USB identity.
+    // Product/interface descriptors and the serial port index allow a unique
+    // reconnect match without requiring USB permission to read the serial number.
+    private fun identity(device: UsbDevice, portNumber: Int): String = buildString {
+        append("${device.vendorId}:${device.productId}:${device.deviceClass}:${device.deviceSubclass}:${device.deviceProtocol}:")
+        append(device.manufacturerName.orEmpty()).append(':').append(device.productName.orEmpty()).append(':')
+        for (i in 0 until device.interfaceCount) {
+            val item = device.getInterface(i)
+            append("${item.id},${item.interfaceClass},${item.interfaceSubclass},${item.interfaceProtocol};")
+        }
+        append("#").append(portNumber)
+    }
+
+    fun genericPorts(context: Context): List<CatUsbSelection.Choice> =
         (context.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.values.sortedBy { it.deviceName }.flatMap { device ->
             genericDriver(device)?.ports.orEmpty().map { port ->
-                PortChoice("${device.deviceName}#${port.portNumber}", "${device.productName ?: "USB serial"} · ${device.deviceName} · port ${port.portNumber + 1}")
+                CatUsbSelection.Choice("${device.deviceName}#${port.portNumber}", "${device.productName ?: "USB serial"} · ${device.deviceName} · port ${port.portNumber + 1}", identity(device, port.portNumber))
             }
         }
 
-    fun icomDevices(context: Context): List<UsbDevice> =
+    fun icomPorts(context: Context): List<CatUsbSelection.Choice> =
         (context.getSystemService(Context.USB_SERVICE) as UsbManager).deviceList.values
-            .filter { icomDriver(it) != null }.sortedBy { it.deviceName }
+            .sortedBy { it.deviceName }.mapNotNull { device ->
+                val port = icomDriver(device)?.ports?.firstOrNull() ?: return@mapNotNull null
+                CatUsbSelection.Choice(device.deviceName, "${device.productName ?: "USB serial"} · ${device.deviceName}", identity(device, port.portNumber))
+            }
 
     @Synchronized fun read(context: Context, model: HamlibCatalog.Model, baud: Int, dtr: Boolean = true, rts: Boolean = false, timeout: Int = 2000, direct: Boolean = false, observer: java.util.function.Predicate<String>? = null,
         tune: java.util.function.LongSupplier? = null, tuneResult: java.util.function.Consumer<String>? = null,
-        usbDeviceName: String? = null): String {
+        usbDeviceName: String? = null, usbPortIdentity: String? = null): String {
         val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
         require(HamlibCatalog.supportsUsbRead(model))
         val handheld = HamlibCatalog.isThd74(model)
@@ -82,6 +97,8 @@ internal object HamlibUsbRead {
         else if (generic) genericDriver(device)?.ports?.singleOrNull { it.portNumber == genericKey?.substringAfterLast('#')?.toIntOrNull() }
             ?: error("Selected CAT USB serial port unavailable")
         else Cp21xxSerialDriver(device).ports[0]
+        if (usbPortIdentity != null)
+            check(identity(device, port.portNumber) == usbPortIdentity) { "Selected CAT USB port changed; select it again" }
         val connection = usb.openDevice(device) ?: error("USB open failed")
         val trace = StringBuilder()
         fun record(message: String) = synchronized(trace) { if (trace.length < 12000) trace.append(message.take(500)).append('\n') }

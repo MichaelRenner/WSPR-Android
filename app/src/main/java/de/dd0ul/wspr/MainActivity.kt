@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: Int, val dtr: Boolean, val rts: Boolean, val timeout: Int, val usbDeviceName: String? = null, val pttLeadMs: Long = HamlibCatalog.DEFAULT_PTT_LEAD_MS)
+private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: Int, val dtr: Boolean, val rts: Boolean, val timeout: Int, val usbDeviceName: String? = null, val pttLeadMs: Long = HamlibCatalog.DEFAULT_PTT_LEAD_MS, val usbPortIdentity: String? = null)
 
 @Composable private fun Screen(store: StationStore, audio: AudioController, locator: LocatorController, rx: RxController, cat: CatController, foreground: Boolean, reports: TxReports, uploader: RxUploader, onDemo: () -> Unit) {
     var s by remember { mutableStateOf(store.load()) }
@@ -125,7 +125,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
     val hamlibLine = hamlibReadback.lineSequence().firstOrNull().orEmpty()
     val hamlibHz = if (hamlibMode && foreground && hamlibLive != null && !hamlibTuning) Regex("^([1-9][0-9]*) Hz /").find(hamlibLine)?.groupValues?.get(1)?.toLongOrNull() else null
     val hamlibPowerMw = if (hamlibHz != null && hamlibLive?.model?.let(HamlibCatalog::supportsPtt) == true)
-        Regex("RF power: ([0-9]+(?:[.][0-9]+)?) W").find(hamlibLine)?.groupValues?.get(1)?.toDoubleOrNull()?.let { (it * 1000).toInt() }?.takeIf { it > 0 }
+        RfPower.hamlibReadback(hamlibLine)
         else null
     val rxOnlySettings = if (hamlibMode)
         HamlibCatalog.rxOnlySettings(hamlibLive?.model ?: selectedHamlibModel, hamlibHz, s.frequency.toIntOrNull() ?: 1500)
@@ -187,7 +187,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                     observer.test(sample)
                 }
                 runCatching { HamlibUsbRead.read(context.applicationContext, request.model, request.baud,
-                    request.dtr, request.rts, request.timeout, observer = liveObserver, tune = tune, tuneResult = report, usbDeviceName = request.usbDeviceName) }.getOrElse { "ERROR: " + (it.message ?: "USB read failed") }
+                    request.dtr, request.rts, request.timeout, observer = liveObserver, tune = tune, tuneResult = report, usbDeviceName = request.usbDeviceName, usbPortIdentity = request.usbPortIdentity) }.getOrElse { "ERROR: " + (it.message ?: "USB read failed") }
             }
             hamlibResult.value = result
             hamlibLive = null
@@ -406,7 +406,7 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         Text(hamlibLine.substringAfter(" / "))
                     }
                     if (hamlibTuneMessage.isNotBlank()) Text(hamlibTuneMessage,
-                        color = if (hamlibTuneMessage.startsWith("Tune failed") || hamlibTuneMessage.startsWith("Tune not")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        color = if (hamlibTuneMessage.startsWith("Tune failed") || hamlibTuneMessage.startsWith("Tune not") || hamlibTuneMessage.startsWith("RF power setting failed") || hamlibTuneMessage.startsWith("RF power not verified")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     if (page == 1 && hamlibLive?.model?.let(HamlibCatalog::supportsTune) == true) {
                         val model = requireNotNull(hamlibLive).model
                         val bands = HamlibCatalog.bands(model)
@@ -696,9 +696,11 @@ private data class HamlibLiveRequest(val model: HamlibCatalog.Model, val baud: I
                         }
                         if (cat.powerSync) {
                             val reading = cat.power.reading
-                            if (reading != null && reading.dial == cat.frequency)
+                            if (reading != null && reading.dial == cat.frequency) {
                                 Text(ui(R.string.rf_power_readback, reading.milliwatts / 1000.0))
-                            else Text(ui(if (cat.power.failed) R.string.rf_power_failed else R.string.rf_power_wait),
+                                if (!cat.power.busy && !cat.powerReady(s.power))
+                                    Text(ui(R.string.hamlib_power_mismatch), color = MaterialTheme.colorScheme.error)
+                            } else Text(ui(if (cat.power.failed) R.string.rf_power_failed else R.string.rf_power_wait),
                                 color = if (cat.power.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                             TextButton(onClick = { cat.refreshPower() }, enabled = cat.active && !audio.active && !cat.power.busy && !cat.tuning) {
                                 Text(ui(R.string.rf_power_refresh))
@@ -892,9 +894,13 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     }
     val defaultDtr = !HamlibCatalog.isIcomUsb(selected) && !HamlibCatalog.genericUsb(selected)
     var dtr by remember(selected.id) { mutableStateOf(defaultDtr) }
-    var selectedUsbName by remember(selected.id) { mutableStateOf<String?>(null) }
-    var icomUsbDevices by remember(selected.id) { mutableStateOf(emptyList<android.hardware.usb.UsbDevice>()) }
-    var genericPorts by remember(selected.id) { mutableStateOf(emptyList<HamlibUsbRead.PortChoice>()) }
+    var savedUsbPort by remember(selected.id) {
+        mutableStateOf(prefs.getString("cat_port_key_${selected.id}", null)?.let { key ->
+            prefs.getString("cat_port_identity_${selected.id}", null)?.let { identity -> CatUsbSelection.Saved(key, identity) }
+        })
+    }
+    var icomPorts by remember(selected.id) { mutableStateOf(emptyList<CatUsbSelection.Choice>()) }
+    var genericPorts by remember(selected.id) { mutableStateOf(emptyList<CatUsbSelection.Choice>()) }
     LaunchedEffect(selected.id, reading) {
         if (HamlibCatalog.genericUsb(selected)) {
             while (true) {
@@ -903,7 +909,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
             }
         } else if (HamlibCatalog.isIcomUsb(selected)) {
             while (true) {
-                icomUsbDevices = HamlibUsbRead.icomDevices(context)
+                icomPorts = HamlibUsbRead.icomPorts(context)
                 delay(1000)
             }
         }
@@ -927,29 +933,29 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
     if (HamlibCatalog.supportsUsbRead(selected)) {
         Text("${selected.name} USB CAT")
         if (HamlibCatalog.isX6100(selected)) Text("USB port: SERIAL-B (port 2)")
-        val icomDevices = icomUsbDevices
-        if (HamlibCatalog.isIcomUsb(selected)) {
-            Text("Use CI-V / Port A, matching baud rate and USB DATA input. Disable split on the radio.")
-            val choices = listOf("Auto (single device)") + icomDevices.map { "${it.productName ?: "USB serial"} · ${it.deviceName}" }
-            val index = icomDevices.indexOfFirst { it.deviceName == selectedUsbName }
-            Choice(choices[index + 1], choices, enabled = !reading) { label ->
-                selectedUsbName = icomDevices.getOrNull(choices.indexOf(label) - 1)?.deviceName
-            }
-        }
-        if (HamlibCatalog.genericUsb(selected)) {
+        val usesPortPicker = HamlibCatalog.isIcomUsb(selected) || HamlibCatalog.genericUsb(selected)
+        val ports = if (HamlibCatalog.isIcomUsb(selected)) icomPorts else genericPorts
+        val selectedPort = CatUsbSelection.resolve(savedUsbPort, ports)
+        val selectedUsbName = selectedPort?.key
+        if (usesPortPicker) {
             Text("CAT USB serial port")
-            val choices = listOf("Auto (single port)") + genericPorts.map { it.label }
-            Choice(choices[genericPorts.indexOfFirst { it.key == selectedUsbName } + 1], choices, enabled = !reading) { label ->
-                selectedUsbName = genericPorts.getOrNull(choices.indexOf(label) - 1)?.key
+            val auto = if (HamlibCatalog.isIcomUsb(selected)) "Auto (single device)" else "Auto (single port)"
+            val choices = listOf(auto) + ports.map { it.label }
+            val currentLabel = if (savedUsbPort == null) auto else selectedPort?.label ?: "Saved CAT port unavailable"
+            Choice(currentLabel, choices, enabled = !reading) { label ->
+                val choice = ports.getOrNull(choices.indexOf(label) - 1)
+                savedUsbPort = choice?.let { CatUsbSelection.Saved(it.key, it.identity) }
+                val editor = prefs.edit()
+                if (choice == null) editor.remove("cat_port_key_${selected.id}").remove("cat_port_identity_${selected.id}")
+                else editor.putString("cat_port_key_${selected.id}", choice.key).putString("cat_port_identity_${selected.id}", choice.identity)
+                editor.apply()
             }
-            Text("Select the CAT port; match the radio's baud rate and configure USB/data audio. Disable split on the radio.")
+            if (HamlibCatalog.isIcomUsb(selected))
+                Text("Use CI-V / Port A, matching baud rate and USB DATA input. Disable split on the radio.")
+            else Text("Select the CAT port; match the radio's baud rate and configure USB/data audio. Disable split on the radio.")
         }
         if (selected.id == 1035) Text("CAT serial: 8N2; set the same baud rate on the radio.")
-        val usbChoiceReady = when {
-            HamlibCatalog.genericUsb(selected) -> if (selectedUsbName == null) genericPorts.size == 1 else genericPorts.any { it.key == selectedUsbName }
-            HamlibCatalog.isIcomUsb(selected) -> if (selectedUsbName == null) icomDevices.size == 1 else icomDevices.any { it.deviceName == selectedUsbName }
-            else -> true
-        }
+        val usbChoiceReady = !usesPortPicker || (if (savedUsbPort == null) ports.size == 1 else selectedPort != null)
         if (HamlibCatalog.isThd74(selected)) Text("Select Band B, VFO and USB mode on the TH-D74. Hamlib 4.7.2 specifies 9600 Bd.")
         val resultLine = readback.lineSequence().firstOrNull().orEmpty()
         Text(when {
@@ -978,7 +984,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
             scope.launch {
                 try {
                     readback = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { HamlibUsbRead.read(context.applicationContext, model, speed, useDtr, useRts, writeTimeout, direct, usbDeviceName = selectedUsbName) }.getOrElse { it.message ?: "USB read failed" }
+                        runCatching { HamlibUsbRead.read(context.applicationContext, model, speed, useDtr, useRts, writeTimeout, direct, usbDeviceName = selectedUsbName, usbPortIdentity = selectedPort?.identity) }.getOrElse { it.message ?: "USB read failed" }
                     }
                 } finally { setReading(false) }
             }
@@ -991,7 +997,7 @@ OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { audio.start(s.fre
             Button(enabled = usbAllowed && !reading && usbChoiceReady, onClick = {
                 readback = ""
                 onConnect(HamlibLiveRequest(selected, baud, if (verboseInfo) dtr else defaultDtr,
-                    if (verboseInfo) rts else false, if (verboseInfo) timeout else 2000, selectedUsbName, pttLeadMs))
+                    if (verboseInfo) rts else false, if (verboseInfo) timeout else 2000, selectedUsbName, pttLeadMs, selectedPort?.identity))
             }) { Text("Connect Hamlib") }
             OutlinedButton(enabled = usbAllowed && !reading && usbChoiceReady, onClick = { startRead(false) }) { Text("Read frequency and mode") }
             if (liveReadback.isNotBlank()) Text(liveReadback.lineSequence().first())

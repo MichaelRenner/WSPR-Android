@@ -70,7 +70,7 @@ internal class CatController(context: Context) {
     }
     fun powerReady(dbm: Int): Boolean = hamlibSession?.powerReady(dbm) ?: (!powerSync || (powerSupported && active && !tuning &&
         !power.busy && !power.failed && frequency != null &&
-        power.reading?.let { it.dial == frequency && RfPower.bestMatch(it.milliwatts) == dbm } == true))
+        power.reading?.let { it.dial == frequency && RfPower.verified(dbm, it.milliwatts) } == true))
     var host by mutableStateOf(prefs.getString("host", "solaris") ?: "solaris"); private set
     var port by mutableStateOf(prefs.getString("port", "4532") ?: "4532"); private set
     val radio get() = usb.radio

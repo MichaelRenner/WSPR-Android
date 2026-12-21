@@ -135,5 +135,5 @@
     <string name="tune_audio">Tune (max. 30 s)</string>
     <string name="android_media_volume">Volume multimédia Android : %1$d%%</string>
     <string name="android_media_volume_control">Régler avec les touches de volume du téléphone.</string>
-    <string name="hamlib_power_mismatch">La puissance RF lue diffère de la puissance WSPR choisie. TX bloqué jusqu’à confirmation.</string>
+    <string name="hamlib_power_mismatch">La puissance RF lue doit correspondre à la classe WSPR en dBm et ne pas dépasser la cible de plus de 10 pour cent. TX bloqué jusqu’à confirmation.</string>
 </resources>

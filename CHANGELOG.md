@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.27
+- Require verified CAT power readback to match the encoded WSPR dBm class and not exceed the requested RF setpoint by more than 10%. Apply the same guard to embedded Hamlib, rigctld and synchronized native CAT. Reject excessive embedded Hamlib conversion predictions before writing; retain milliwatt precision in readbacks. CAT reports a configured setpoint, not measured RF output.
+- Save explicitly selected CAT USB ports per Hamlib model; restore a matching bus address or a unique USB descriptor/port match after reconnection. Missing or ambiguous saved ports require manual selection instead of silently reverting to Auto.
+- Add regression tests for tolerance boundaries, Hamlib TX gating, rigctld responses and USB port restoration. Hardware validation pending.
+
 ## 0.2.25
 - Enable opt-in WSPRnet uploads for confirmed Hamlib USB/data USB readback on known WSPR dials; toggling reports no longer restarts local RX. Show upload acknowledgement or error in Verbose Info. No synthetic reports sent.
 - Preserve explicit Hamlib power selection, show actual readback and inhibit TX when it disagrees. Restrict choices to the existing Hamlib command limit of 100 W.

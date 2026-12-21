@@ -135,5 +135,5 @@
     <string name="tune_audio">Tune (max. 30 s)</string>
     <string name="android_media_volume">Android-Medienlautstärke: %1$d%%</string>
     <string name="android_media_volume_control">Mit den Lautstärketasten des Telefons einstellen.</string>
-    <string name="hamlib_power_mismatch">Gemeldete HF-Leistung weicht von gewählter WSPR-Leistung ab. TX bis zur Bestätigung gesperrt.</string>
+    <string name="hamlib_power_mismatch">HF-Leistung muss zur gewählten WSPR-dBm-Stufe passen und darf den Sollwert höchstens um 10 Prozent überschreiten. TX bis zur Bestätigung gesperrt.</string>
 </resources>

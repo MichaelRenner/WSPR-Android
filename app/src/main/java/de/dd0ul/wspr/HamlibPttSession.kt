@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 
 /** One live USB session. Only its Hamlib worker consumes commands and reports results. */
 internal class HamlibPttSession(override val leadMs: Long = HamlibCatalog.DEFAULT_PTT_LEAD_MS, private val now: () -> Long = { System.nanoTime() / 1_000_000L }, private val model: HamlibCatalog.Model? = null) : CatController.HamlibSession {
-    private data class State(val hz: Long? = null, val power: Int? = null, val mode: Int = 0,
+    private data class State(val hz: Long? = null, val powerMw: Int? = null, val mode: Int = 0,
         val off: Boolean = false, val owned: Boolean = false, val wanted: Boolean = false,
         val token: Any? = null, val confirmedAt: Long? = null, val closed: Boolean = false)
     private var state by mutableStateOf(State())
@@ -20,7 +20,7 @@ internal class HamlibPttSession(override val leadMs: Long = HamlibCatalog.DEFAUL
     val fastPolling get() = synchronized(this) { state.owned || state.wanted || reserved }
     val urgentPolling get() = synchronized(this) { (reserved && !state.owned) || (state.wanted && state.confirmedAt == null) || (state.owned && !state.wanted) }
     override fun powerReady(dbm: Int): Boolean = synchronized(this) {
-        active && state.mode != 0 && state.power == dbm
+        active && state.mode != 0 && state.powerMw?.let { RfPower.verified(dbm, it) } == true
     }
 
     override fun bandAllowsTx(audioHz: Int): Boolean = synchronized(this) {
@@ -32,13 +32,12 @@ internal class HamlibPttSession(override val leadMs: Long = HamlibCatalog.DEFAUL
         val line = sample.lineSequence().firstOrNull().orEmpty()
         val hz = Regex("^([1-9][0-9]*) Hz /").find(line)?.groupValues?.get(1)?.toLongOrNull()
         val mode = Regex(" Hz / ([A-Z]+) /").find(line)?.groupValues?.get(1)
-        val power = Regex("RF power: ([0-9]+(?:[.][0-9]+)?) W").find(line)?.groupValues?.get(1)
-            ?.toDoubleOrNull()?.let { (it * 1000).toInt() }?.takeIf { it > 0 }?.let(RfPower::bestMatch)
+        val powerMw = RfPower.hamlibReadback(line)
         state = state.copy(hz = hz, mode = when (mode) {
             "USB" -> HamlibCatalog.USB
             "PKTUSB" -> HamlibCatalog.PKTUSB
             else -> 0
-        }, power = power)
+        }, powerMw = powerMw)
     }
 
     @Synchronized override fun preparePtt() { reserved = true }

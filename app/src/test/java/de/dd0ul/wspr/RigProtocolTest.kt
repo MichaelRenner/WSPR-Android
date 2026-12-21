@@ -46,6 +46,36 @@ class RigProtocolTest {
             }, { port -> RigProtocol("127.0.0.1", port).use { assertTrue(runCatching { it.frequency() }.isFailure) } })
         }
     }
+    @Test fun verifiesRfPowerWithStrictUpperTolerance() {
+        for ((predicted, actual) in listOf(5514 to 5000, 5000 to 5514, 5000 to 5513)) {
+            server({ socket ->
+                val reader = socket.getInputStream().bufferedReader()
+                val output = socket.getOutputStream()
+                val commands = mutableListOf(
+                    "get_freq" to "Frequency: 14095600",
+                    "get_mode" to "Mode: USB",
+                    "get_ptt" to "PTT: 0",
+                    "mW2power 5012 14095600 USB" to "Power [0.0..1.0]: 0.1",
+                    "power2mW 0.1 14095600 USB" to "Power mW: $predicted")
+                if (predicted <= 5513) commands.addAll(listOf(
+                    "get_freq" to "Frequency: 14095600",
+                    "get_ptt" to "PTT: 0",
+                    "set_level RFPOWER 0.1" to "set_level: 0",
+                    "get_level RFPOWER" to "Level: 0.1",
+                    "power2mW 0.1 14095600 USB" to "Power mW: $actual"))
+                for ((request, reply) in commands) {
+                    assertEquals("+\\" + request, reader.readLine())
+                    output.write(("$reply\nRPRT 0\n").toByteArray())
+                    output.flush()
+                }
+            }, { port -> RigProtocol("127.0.0.1", port).use { rig ->
+                val result = runCatching { rig.rfPower(14095600, 37) }
+                if (predicted <= 5513 && actual <= 5513) assertEquals(actual, result.getOrThrow())
+                else assertTrue(result.isFailure)
+            } })
+        }
+    }
+
     @Test fun refusesUnconfirmedPtt() = server({ socket ->
         val input = socket.getInputStream().bufferedReader()
         val output = socket.getOutputStream()

@@ -4,6 +4,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import kotlin.math.roundToInt
 
 /** Extended Hamlib protocol: consume the complete response, including RPRT. */
 internal class RigProtocol(host: String, port: Int) : Closeable {
@@ -70,7 +71,7 @@ internal class RigProtocol(host: String, port: Int) : Closeable {
             require(normalized in 0.0..1.0)
             val mw = number(command("power2mW $normalized $hz $mode"), "Power mW", "Power")
             require(mw in 1.0..1000000.0)
-            return mw.toInt()
+            return mw.roundToInt()
         }
         fun read(): Int = toMw(number(command("get_level RFPOWER"), "Level", "RFPOWER"))
         if (requested == null) return read()
@@ -79,11 +80,11 @@ internal class RigProtocol(host: String, port: Int) : Closeable {
         val normalized = number(command("mW2power $target $hz $mode"), "Power [0.0..1.0]", "Power")
         require(normalized in 0.0..1.0)
         val predicted = toMw(normalized)
-        require(RfPower.bestMatch(predicted) == requested && predicted <= target * 1.10 + 1)
+        require(RfPower.verified(requested, predicted))
         require(frequency() == hz && ptt() == 0 && stillWanted())
         command("set_level RFPOWER $normalized")
         val actual = read()
-        require(RfPower.bestMatch(actual) == requested && actual <= target * 1.10 + 1) { "RF power readback mismatch" }
+        require(RfPower.verified(requested, actual)) { "RF power readback mismatch" }
         return actual
     }
     override fun close() = socket.close()

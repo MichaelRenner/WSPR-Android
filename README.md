@@ -4,7 +4,9 @@
 
 **Weak Signal Propagation Reporter on your Android phone or tablet.**
 
-Current development version: **0.2.24**. Android 10 or later.
+Current development version: **0.2.27**. Android 10 or later.
+
+**0.2.27 beta:** CAT power confirmation now requires both the selected WSPR dBm class and no more than 10% above the requested setpoint. Embedded Hamlib rejects excessive predicted settings before writing and verifies the returned power; this is a configured setpoint, not measured RF output. Explicit CAT USB port selections are saved per model; reconnects restore a unique match when possible, otherwise select the port again. Hardware retesting is pending.
 
 **0.2.26 beta:** The embedded Hamlib backend now enables WSPR TX according to the model's serial CAT PTT capabilities and USB/PKTUSB transmit ranges instead of a fixed model allowlist. Select the CAT USB serial port for new models. **PTT lead time** is saved per model (default 200 ms); the WSPR audio slot stays unchanged. Increase it if PTT is not confirmed in time. RF power readback and USB audio safeguards remain required. New combinations require hardware testing.
 

@@ -11,6 +11,21 @@ class HamlibPttSessionTest {
         assertTrue(it.ready)
     }
 
+    @Test fun rejectsExcessivePowerEvenInSameWsprClass() {
+        val s = session()
+        assertTrue(s.powerReady(37))
+        s.onSample("14095600 Hz / USB / 2400 Hz / RF power: 5.513 W")
+        assertTrue(s.powerReady(37))
+        s.onSample("14095600 Hz / USB / 2400 Hz / RF power: 5.514 W")
+        assertFalse(s.powerReady(37))
+        s.onSample("14095600 Hz / PKTUSB / 2400 Hz / RF power: 20.000 W")
+        assertTrue(s.powerReady(43))
+        s.onSample("14095600 Hz / PKTUSB / 2400 Hz / RF power: 25.000 W")
+        assertFalse(s.powerReady(43))
+        s.onSample("14095600 Hz / USB / 2400 Hz / RF power read error (-1)")
+        assertFalse(s.powerReady(43))
+    }
+
     @Test fun confirmsBeforeAudioAndReleases() {
         val s = session()
         val token = s.requestPtt()

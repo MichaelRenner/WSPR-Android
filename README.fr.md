@@ -4,7 +4,9 @@
 
 **Weak Signal Propagation Reporter sur votre smartphone ou tablette Android.**
 
-Version de développement actuelle : **0.2.24**. Android 10 ou version ultérieure.
+Version de développement actuelle : **0.2.27**. Android 10 ou version ultérieure.
+
+**0.2.27 bêta :** La confirmation de puissance CAT exige la même classe WSPR en dBm et un dépassement de la cible inférieur ou égal à 10 %. Hamlib intégré refuse les réglages prévus trop élevés avant écriture et vérifie la puissance relue. Il s’agit du réglage, et non de la puissance RF mesurée. Les ports CAT USB choisis explicitement sont enregistrés par modèle ; après reconnexion, un port correspondant de manière unique est restauré, sinon il faut le sélectionner à nouveau. Essais matériels en attente.
 
 **0.2.26 bêta :** Le backend Hamlib intégré autorise désormais l’émission WSPR selon les capacités PTT CAT série et les plages TX USB/PKTUSB, sans liste fixe de modèles. Pour les nouveaux postes, sélectionner le port CAT USB. Le paramètre **PTT lead time** est enregistré par modèle (200 ms par défaut) sans modifier le début audio WSPR. Augmenter cette durée si le PTT est confirmé trop tard. La lecture de puissance RF et la vérification audio USB restent obligatoires. Les nouvelles configurations doivent être testées sur le matériel.
 

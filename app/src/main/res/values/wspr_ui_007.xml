@@ -135,5 +135,5 @@
     <string name="tune_audio">Tune (max. 30 s)</string>
     <string name="android_media_volume">Android media volume: %1$d%%</string>
     <string name="android_media_volume_control">Adjust with the phone’s volume keys.</string>
-    <string name="hamlib_power_mismatch">RF power readback differs from requested WSPR power. TX disabled until confirmed.</string>
+    <string name="hamlib_power_mismatch">RF power must match the selected WSPR dBm class and must not exceed the target by more than 10 percent. TX disabled until confirmed.</string>
 </resources>
