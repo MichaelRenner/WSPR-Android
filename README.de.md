@@ -249,6 +249,10 @@ Diese experimentelle Open-Source-App wird aktiv entwickelt. Noch nicht jedes Fun
 
 Fehlerberichte, Funktionsvorschläge und Beiträge sind über [GitHub Issues](https://github.com/MichaelRenner/WSPR-Android/issues) willkommen. Bei hardwarebezogenen Meldungen bitte App-Version, Android-Version, Funkgerätemodell, Audio-/CAT-Verbindung und Schritte zur Reproduktion angeben.
 
+## KI-gestützte Softwareentwicklung
+
+Wesentliche Teile des anwendungsspezifischen Quellcodes von WSPR for Android wurden mithilfe künstlicher Intelligenz (OpenAI ChatGPT) generiert. Die Konzeption, die funktionalen Anforderungen, die technische Bewertung sowie die praktischen Tests erfolgen unter der Leitung von Michael Renner (DD0UL) und mit Unterstützung freiwilliger Betatester. Eingebundene Open-Source-Komponenten wie Hamlib und wsprd sind unabhängig von diesem Projekt entstanden.
+
 ## Lizenz und Referenzen
 
 GPL-3.0-only.
