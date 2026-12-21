@@ -1,6 +1,6 @@
 # Hardware test matrix — WSPR for Android
 
-Last updated: 2026-12-20 · Current development version: **0.2.26 Beta**
+Last updated: 2026-12-21 · Current development version: **0.2.26 Beta**
 
 This living test log records actual hardware tests, including unsuccessful and partial tests. A catalog entry, implemented feature, or successful APK build is **not** evidence that the hardware works. Results apply only to the recorded app version, radio, CAT backend, and configuration. An unknown version or parameter is marked **not recorded**, rather than assumed to be the latest version.
 
@@ -17,6 +17,7 @@ This living test log records actual hardware tests, including unsuccessful and p
 | **0.2.22** | 2026-12-15 | Kenwood TH-D74 | Hamlib USB CAT | Not separately recorded | Partial | RX only by design | Band selection unavailable. 0.2.24 added 2 m and 70 cm RX band selection; hardware retest still pending. |
 | Not recorded | 2026-12-13 | Xiegu X6100 | Hamlib USB CAT | 19200 Bd (profile default; Android rate not recorded) | Frequency control working | **Failed / unstable** — USB lost on TX attempt | Hamlib model 3087; use SERIAL-B (second CDC port). Retest with known working OTG/cable combination and configurable PTT lead time. Linux rigctl test below was successful but does not prove Android TX. |
 | Not recorded (before 0.2.25; exact APK version unconfirmed) | 2026-12-19 | Icom IC-7610 | Hamlib USB CAT | 115200 Bd (suggested/default; actual rate unconfirmed) | RX audio and waterfall working | **On-air TX confirmed** — signal received by other stations | External beta tester. RF power selection returned to 5 W; WSPRnet RX upload not observed. CI-V Port A / USB DATA and actual settings to be confirmed. Retest with 0.2.25 or newer. Hamlib model 3078. |
+| **0.2.25** | 2026-12-21 (feedback received) | Icom IC-7610 | Hamlib USB CAT | Not separately recorded | **PASS:** WSPR decoding and WSPRnet upload when enabled; decoded spots remain local when disabled | **PASS:** Tune reported working; scheduled WSPR TX not separately retested in this report | Two virtual COM ports: an explicit CAT port selection is required to connect. The selection is not persistent and reverts to `Auto`. RF output power/audio level settings remain to be checked with the tester. |
 | **0.1.2** | Earlier beta | Kenwood TS-480 | rigctld (TCP) | Not recorded | Network CAT working | Not recorded | End-to-end WSPR RX/TX validation still pending. |
 | Not recorded | Earlier beta | Xiegu X6100 | rigctld (TCP) | Not recorded | External rigctld connection working | Not confirmed on Android | Audio path and Android PTT must be tested separately. |
 | No completed hardware test recorded | — | Radio not recorded | None (Audio / VOX) | N/A | Pending | Pending | Manual operation and optional WSPRnet RX uploads were implemented in 0.2.21; end-to-end hardware validation pending. |
@@ -34,7 +35,7 @@ These entries describe what must still be verified, not additional successful te
 | Target app version | Transceiver / configuration | Test required |
 | --- | --- | --- |
 | 0.2.26 or newer | Yaesu FTX-1 / Hamlib USB CAT | Regression: RX, RF power, Tune, scheduled WSPR TX, confirmed PTT and return to RX. Operator reports a 1000 ms PTT lead time in 0.2.26; verify RX/TX outcome and repeatability. |
-| 0.2.26 or newer | Icom IC-7610 / Hamlib USB CAT | Verify selected RF power persists and agrees with radio; RX decoder and WSPRnet spots; PTT timing. |
+| 0.2.26 or newer | Icom IC-7610 / Hamlib USB CAT | Verify that the explicitly selected CAT USB port persists across restarts/reconnections instead of reverting to `Auto`. Clarify audio level and RF power behavior with the tester; verify selected RF power agrees with radio, PTT timing and scheduled WSPR TX. Regression: Tune and opt-in/local-only WSPRnet behavior (both confirmed in 0.2.25). |
 | 0.2.26 or newer | Xiegu X6100 / Native USB CAT and Hamlib USB CAT (separate tests) | Known working OTG setup; reliable USB connection during repeated TX slots; PTT confirmation and release; test differing PTT lead times for Hamlib. |
 | 0.2.24 or newer | Kenwood TH-D74 / Hamlib USB CAT | RX band selection on 2 m/70 cm, frequency tuning, waterfall, decoder and reconnect. |
 | Current beta | Kenwood TH-D75 / Native USB CAT | Hardware RX recognition, CAT frequency readback and actual reception; TX intentionally disabled. |
